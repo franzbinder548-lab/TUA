@@ -6,10 +6,10 @@ from models import (User, Post, Comment, Event, EventAttendance,
                     DiscoveryAction, Match, Conversation, ConversationParticipant,
                     Message, MessageUserState, Notification, UserNote)
 from extensions import db
-from extensions import socketio
 from media import InvalidImageError, save_image, delete_uploaded_image
 from sqlalchemy.exc import SQLAlchemyError
 from push_notifications import create_message_notifications, queue_notifications
+from realtime import emit_conversation_read, emit_unread_counts, publish_message
 
 main_bp = Blueprint("main", __name__)
 
@@ -173,27 +173,33 @@ def messages():
 
 
 def get_unread_message_counts(user_id, conversation_ids=None):
+    return get_unread_message_counts_by_user([user_id], conversation_ids).get(user_id, {})
+
+
+def get_unread_message_counts_by_user(user_ids, conversation_ids=None):
+    user_ids = list(set(user_ids))
+    if not user_ids:
+        return {}
     query = (
-        db.session.query(Message.conversation_id, func.count(Message.id))
-        .join(
-            ConversationParticipant,
-            and_(
-                ConversationParticipant.conversation_id == Message.conversation_id,
-                ConversationParticipant.user_id == user_id,
-            ),
+        db.session.query(
+            ConversationParticipant.user_id,
+            Message.conversation_id,
+            func.count(Message.id),
         )
+        .join(Message, ConversationParticipant.conversation_id == Message.conversation_id)
         .join(User, User.id == Message.sender_id)
         .outerjoin(
             MessageUserState,
             and_(
                 MessageUserState.message_id == Message.id,
-                MessageUserState.user_id == user_id,
+                MessageUserState.user_id == ConversationParticipant.user_id,
                 MessageUserState.is_hidden.is_(True),
             ),
         )
         .filter(
+            ConversationParticipant.user_id.in_(user_ids),
             ConversationParticipant.is_deleted.is_(False),
-            Message.sender_id != user_id,
+            Message.sender_id != ConversationParticipant.user_id,
             Message.deleted_at.is_(None),
             User.is_active.is_(True),
             MessageUserState.id.is_(None),
@@ -205,7 +211,13 @@ def get_unread_message_counts(user_id, conversation_ids=None):
     )
     if conversation_ids is not None:
         query = query.filter(Message.conversation_id.in_(conversation_ids))
-    return dict(query.group_by(Message.conversation_id).all())
+    counts = {user_id: {} for user_id in user_ids}
+    for user_id, conversation_id, count in query.group_by(
+        ConversationParticipant.user_id,
+        Message.conversation_id,
+    ).all():
+        counts[user_id][conversation_id] = count
+    return counts
 
 
 def _conversation_folders(user_id):
@@ -240,6 +252,7 @@ def conversation(conversation_id):
     if request.method == "GET":
         participant.last_read_at = datetime.utcnow()
         db.session.commit()
+        emit_conversation_read(current_user.id, conversation_id)
     if request.method == "POST":
         text = request.form.get("text", "").strip()
         upload = request.files.get("image")
@@ -261,7 +274,7 @@ def conversation(conversation_id):
                 delete_uploaded_image(image_url)
                 raise
             queue_notifications(notifications)
-            socketio.emit("new_message", {
+            publish_message({
                 "conversation_id": conversation_id,
                 "id": message.id,
                 "sender_id": current_user.id,
@@ -273,7 +286,7 @@ def conversation(conversation_id):
                 "is_forwarded": message.is_forwarded,
                 "created_at": message.created_at.strftime("%H:%M"),
                 "created_at_iso": message.created_at.isoformat() + "Z",
-            }, to=f"conversation_{conversation_id}")
+            })
         return redirect(url_for("main.conversation", conversation_id=conversation_id))
     participants = [p.user for p in conversation.participants]
     other_user = next((user for user in participants if user.id != current_user.id), None)
@@ -299,7 +312,11 @@ def conversation(conversation_id):
                            archived_count=len(archived_conversations), conversation_states=conversation_states,
                            visible_messages=visible_messages, message_states=message_states,
                            hidden_message_ids=hidden_message_ids,
-                           editable_message_ids=editable_message_ids)
+                           editable_message_ids=editable_message_ids,
+                           unread_counts=get_unread_message_counts(
+                               current_user.id,
+                               [item.id for item in conversations],
+                           ))
 
 
 @main_bp.post("/messages/<int:conversation_id>/archive")
@@ -364,6 +381,7 @@ def notifications():
     for item in items:
         item.is_read = True
     db.session.commit()
+    emit_unread_counts(current_user.id)
     return render_template("notifications.html", notifications=items)
 
 

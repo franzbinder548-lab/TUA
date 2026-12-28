@@ -1,4 +1,4 @@
-const CACHE_NAME = "tua-shell-v3";
+const CACHE_NAME = "tua-shell-v4";
 const SHELL_ASSETS = [
   "/static/manifest.json",
   "/static/css/app.css",

@@ -22,9 +22,6 @@
       document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#000000" : "#f7f8fc";
     })();
   </script>
-  <style>
-    .app-splash{--logo-highlight:#fff;--logo-mid:#c2c5cb;--logo-shadow:#747983;position:fixed;z-index:1000;inset:0;display:grid;place-items:center;background:#000;color:#fff;opacity:1;transition:opacity .24s ease,visibility .24s ease}[data-theme="light"] .app-splash{--logo-highlight:#292a2e;--logo-mid:#7e838c;--logo-shadow:#363940;background:#f7f8fc;color:#20212a}.app-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}.app-splash-content{display:grid;justify-items:center}.splash-emblem{position:relative;left:26px;width:220px;height:auto;overflow:visible;animation:tua-splash-mark 1.2s ease-in-out infinite alternate;filter:drop-shadow(0 0 8px rgba(237,32,62,.45))}.app-splash-wordmark{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.app-splash-orbit{width:36px;height:2px;margin-top:-4px;border-radius:4px;background:linear-gradient(90deg,transparent,#ed203e,#ff8791,transparent);transform-origin:center;animation:tua-splash-line .9s ease-in-out infinite alternate}@keyframes tua-splash-mark{to{transform:translateY(-3px) scale(1.025)}}@keyframes tua-splash-line{to{transform:scaleX(.45);opacity:.55}}@media(prefers-reduced-motion:reduce){.app-splash,.splash-emblem,.app-splash-orbit{animation:none;transition:none}}
-  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
@@ -32,9 +29,6 @@
   {% block head %}{% endblock %}
 </head>
 <body>
-  <div class="app-splash" data-app-splash aria-hidden="true">
-    <div class="app-splash-content">{{ brand_mark("splash-emblem", "tua-splash-logo") }}<strong class="app-splash-wordmark">TUA</strong><span class="app-splash-orbit"></span></div>
-  </div>
   {% if current_user.is_authenticated %}
   <aside class="sidebar">
     {{ brand_link(url_for('main.home')) }}
@@ -45,8 +39,8 @@
       <a href="{{ url_for('main.discover') }}" class="{% if request.endpoint == 'main.discover' %}active{% endif %}"><span class="nav-icon">◉</span><span>Discover</span></a>
       <a href="{{ url_for('main.matches') }}" class="{% if request.endpoint == 'main.matches' %}active{% endif %}"><span class="nav-icon">♡</span><span>Matches</span></a>
       <a href="{{ url_for('main.events') }}" class="{% if request.endpoint == 'main.events' %}active{% endif %}"><span class="nav-icon">◇</span><span>Events</span></a>
-      <a href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}"><span class="nav-icon">□</span><span>Messages</span>{% if unread_messages %}<b class="nav-badge message-nav-badge" aria-label="{{ unread_messages }} unread messages">{{ unread_messages }}</b>{% endif %}</a>
-      <a href="{{ url_for('main.notifications') }}" class="{% if request.endpoint == 'main.notifications' %}active{% endif %}"><span class="nav-icon">♢</span><span>Notifications</span>{% if unread_notifications %}<b class="nav-badge">{{ unread_notifications }}</b>{% endif %}</a>
+      <a data-message-nav href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}"><span class="nav-icon">□</span><span>Messages</span>{% if unread_messages %}<b class="nav-badge message-nav-badge" aria-label="{{ unread_messages }} unread messages">{{ unread_messages }}</b>{% endif %}</a>
+      <a data-notification-nav href="{{ url_for('main.notifications') }}" class="{% if request.endpoint == 'main.notifications' %}active{% endif %}"><span class="nav-icon">♢</span><span>Notifications</span>{% if unread_notifications %}<b class="nav-badge notification-nav-badge" aria-label="{{ unread_notifications }} unread notifications">{{ unread_notifications }}</b>{% endif %}</a>
     </nav>
     <div class="side-footer">
       <button class="theme-toggle" type="button" aria-label="Toggle theme"><span>☾</span><span class="theme-label">Dark mode</span></button>
@@ -74,7 +68,7 @@
       <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       <small>Create</small>
     </button>
-    <a href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}">
+    <a data-message-nav href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}">
       <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v9a2.5 2.5 0 0 1-2.5 2.5h-8L5 21v-2.5h0A2.5 2.5 0 0 1 2.5 16V7A2.5 2.5 0 0 1 5 4.5Z"/><path d="M7.5 9h9M7.5 13h6"/></svg>
       <small>Messages</small>
       {% if unread_messages %}<b class="nav-badge message-nav-badge" aria-label="{{ unread_messages }} unread messages">{{ unread_messages }}</b>{% endif %}
@@ -233,6 +227,7 @@
     </section>
   </div>
   {% endif %}
+  {% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='js/socket.io.min.js') }}" defer></script>{% endif %}
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

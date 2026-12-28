@@ -4,16 +4,156 @@ if ("serviceWorker" in navigator) {
   appServiceWorkerRegistration.catch(function (error) {
     console.error("TUA offline support could not be started.", error);
   });
-
 }
 
-var appSplash = document.querySelector("[data-app-splash]");
-if (appSplash) {
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () {
-      appSplash.classList.add("is-hidden");
-      setTimeout(function () { appSplash.remove(); }, 260);
-    });
+function updateNavBadge(selector, className, value, label) {
+  var count = Math.max(0, Number(value) || 0);
+  document.querySelectorAll(selector).forEach(function (link) {
+    var badge = link.querySelector("." + className);
+    if (!count) {
+      if (badge) badge.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("b");
+      badge.className = "nav-badge " + className;
+      link.appendChild(badge);
+    }
+    badge.textContent = String(count);
+    badge.setAttribute("aria-label", count + " unread " + label);
+  });
+}
+
+function updateMessageBadges(count) {
+  updateNavBadge("[data-message-nav]", "message-nav-badge", count, "messages");
+}
+
+function updateNotificationBadges(count) {
+  updateNavBadge("[data-notification-nav]", "notification-nav-badge", count, "notifications");
+}
+
+function updateConversationUnread(conversationId, unreadCount) {
+  document.querySelectorAll(".conversation-row[data-conversation-id]").forEach(function (row) {
+    if (row.dataset.conversationId !== String(conversationId)) return;
+    var count = Math.max(0, Number(unreadCount) || 0);
+    var badge = row.querySelector(".conversation-unread-count");
+    row.classList.toggle("unread", count > 0);
+    if (!count) {
+      if (badge) badge.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.className = "conversation-unread-count";
+      var time = row.querySelector("time");
+      if (time) time.insertAdjacentElement("afterend", badge);
+      else row.appendChild(badge);
+    }
+    badge.textContent = String(count);
+    badge.setAttribute("aria-label", count + " unread messages");
+  });
+}
+
+function updateConversationPreview(message) {
+  var rows = document.querySelectorAll(".conversation-row[data-conversation-id]");
+  rows.forEach(function (row) {
+    if (row.dataset.conversationId !== String(message.conversation_id)) return;
+    var preview = row.querySelector("small");
+    if (preview) {
+      preview.textContent = message.text || (message.image ? "📷 Photo" : (message.audio ? "🎤 Voice message" : "Message"));
+    }
+    var time = row.querySelector("time");
+    if (time && message.created_at) time.textContent = message.created_at;
+    updateConversationUnread(message.conversation_id, message.unread_conversation_count);
+    var item = row.closest(".conversation-row-item");
+    if (item && item.parentElement) item.parentElement.prepend(item);
+  });
+}
+
+function appendLiveNotification(notification) {
+  var list = document.querySelector(".notifications-list");
+  if (!list || !notification || notification.id == null) return;
+  var alreadyListed = Array.from(list.querySelectorAll("[data-notification-id]")).some(function (item) {
+    return item.dataset.notificationId === String(notification.id);
+  });
+  if (alreadyListed) return;
+  var emptyState = list.querySelector(".empty-card");
+  if (emptyState) emptyState.remove();
+
+  var target = new URL(notification.link || "/", window.location.origin);
+  var row = document.createElement("a");
+  row.className = Number(notification.unread_notifications) > 0 ? "notification-row unread" : "notification-row";
+  row.dataset.notificationId = String(notification.id);
+  row.href = target.origin === window.location.origin
+    ? target.pathname + target.search + target.hash
+    : "/notifications";
+  var icon = document.createElement("div");
+  icon.className = "notification-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = notification.type === "new_post" ? "▧"
+    : notification.type === "comment" ? "◯"
+      : notification.type === "match" ? "✦" : "♡";
+  var content = document.createElement("div");
+  var text = document.createElement("strong");
+  text.textContent = notification.text || "New activity";
+  var time = document.createElement("small");
+  time.textContent = "Just now";
+  content.append(text, time);
+  row.append(icon, content);
+  if (Number(notification.unread_notifications) > 0) {
+    var dot = document.createElement("span");
+    dot.className = "unread-dot";
+    row.appendChild(dot);
+  }
+  list.prepend(row);
+  var markReadButton = document.querySelector("[data-mark-read]");
+  if (markReadButton) markReadButton.textContent = "Mark all as read";
+}
+
+var appSocket = typeof io !== "undefined" ? io({transports: ["websocket", "polling"]}) : null;
+if (appSocket) {
+  window.tuaSocket = appSocket;
+  appSocket.on("connect", function () {
+    var activeChat = document.querySelector(".chat-panel[data-conversation-id]");
+    if (activeChat) {
+      var conversationId = Number(activeChat.dataset.conversationId);
+      appSocket.emit("join_conversation", {conversation_id: conversationId});
+      if (document.visibilityState === "visible") {
+        appSocket.emit("mark_conversation_read", {conversation_id: conversationId});
+      }
+    }
+  });
+  appSocket.on("unread_counts", function (counts) {
+    updateMessageBadges(counts.unread_messages);
+    updateNotificationBadges(counts.unread_notifications);
+  });
+  appSocket.on("conversation_message", function (message) {
+    updateMessageBadges(message.unread_messages);
+    updateConversationPreview(message);
+  });
+  appSocket.on("conversation_read", function (data) {
+    updateMessageBadges(data.unread_messages);
+    updateConversationUnread(data.conversation_id, data.unread_conversation_count);
+  });
+  appSocket.on("notification_created", function (notification) {
+    updateNotificationBadges(notification.unread_notifications);
+    appendLiveNotification(notification);
+  });
+  appSocket.on("connect_error", function (error) {
+    console.warn("TUA live updates could not connect.", error.message);
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" || !appSocket.connected) return;
+    appSocket.emit("sync_unread_counts");
+    var activeChat = document.querySelector(".chat-panel[data-conversation-id]");
+    if (activeChat) {
+      appSocket.emit("mark_conversation_read", {
+        conversation_id: Number(activeChat.dataset.conversationId),
+      });
+    }
+  });
+  window.addEventListener("focus", function () {
+    if (appSocket.connected) appSocket.emit("sync_unread_counts");
   });
 }
 
@@ -2141,7 +2281,7 @@ if (chatPanel) {
   var typingIndicator = document.querySelector("#typing-indicator");
   var typingTimer = null;
   var stopTimer = null;
-  var socket = null;
+  var socket = appSocket;
   var knownMessageIds = new Set();
   var chatMessageActions = document.querySelector("#chat-message-actions");
   var chatActionStatus = document.querySelector("[data-chat-action-status]");
@@ -2650,7 +2790,7 @@ if (chatPanel) {
   }
 
   function appendLiveMessage(message) {
-    if (!message || knownMessageIds.has(String(message.id))) return;
+    if (!message || knownMessageIds.has(String(message.id))) return null;
     knownMessageIds.add(String(message.id));
     var outgoing = String(message.sender_id) === String(currentUserId);
     var item = document.createElement("div");
@@ -2728,22 +2868,64 @@ if (chatPanel) {
     edited.dataset.messageEdited = "";
     edited.textContent = "Edited";
     edited.hidden = !message.edited_at;
-    meta.append(star, pin, edited, time);
+    if (message.is_pending) {
+      var status = document.createElement("small");
+      status.className = "chat-message-status";
+      status.dataset.messageStatus = "";
+      status.setAttribute("role", "status");
+      status.textContent = "Sending";
+      meta.append(star, pin, edited, status, time);
+      item.dataset.clientId = message.client_id;
+      item.classList.add("is-sending");
+    } else {
+      meta.append(star, pin, edited, time);
+    }
     item.appendChild(meta);
     var welcome = chatMessages.querySelector(".chat-welcome");
     if (welcome) welcome.remove();
     chatMessages.insertBefore(item, typingIndicator);
     scrollChatToBottom();
+    return item;
   }
 
-  if (typeof io !== "undefined") {
-    socket = io({transports: ["websocket", "polling"]});
-    socket.on("connect", function () {
-      socket.emit("join_conversation", {conversation_id: Number(conversationId)});
-    });
+  function reconcileLiveMessage(message) {
+    if (message && message.client_id) {
+      var pendingItem = Array.from(chatMessages.querySelectorAll(".chat-message[data-client-id]")).find(function (item) {
+        return item.dataset.clientId === String(message.client_id);
+      });
+      if (pendingItem) {
+        knownMessageIds.delete(pendingItem.dataset.messageId);
+        pendingItem.dataset.messageId = String(message.id);
+        pendingItem.dataset.senderId = String(message.sender_id);
+        pendingItem.dataset.createdAt = message.created_at_iso || "";
+        pendingItem.dataset.canEdit = message.text && message.created_at_iso ? "true" : "false";
+        pendingItem.removeAttribute("data-client-id");
+        pendingItem.classList.remove("is-sending");
+        knownMessageIds.add(String(message.id));
+        var image = pendingItem.querySelector(".message-image");
+        if (message.image && image) image.src = message.image;
+        var audio = pendingItem.querySelector(".message-audio");
+        if (message.audio && audio) audio.src = message.audio;
+        var text = pendingItem.querySelector(".chat-message-text");
+        if (message.text && text) text.textContent = message.text;
+        var status = pendingItem.querySelector("[data-message-status]");
+        if (status) status.remove();
+        var time = pendingItem.querySelector("time");
+        if (time && message.created_at) time.textContent = message.created_at;
+        return pendingItem;
+      }
+    }
+    return appendLiveMessage(message);
+  }
+
+  if (socket) {
     socket.on("new_message", function (message) {
       if (String(message.conversation_id) === String(conversationId)) {
-        appendLiveMessage(message);
+        reconcileLiveMessage(message);
+        if (String(message.sender_id) !== String(currentUserId)
+          && document.visibilityState === "visible" && socket.connected) {
+          socket.emit("mark_conversation_read", {conversation_id: Number(conversationId)});
+        }
       }
     });
     socket.on("message_updated", function (message) {
@@ -2784,23 +2966,45 @@ if (chatPanel) {
     if (!text && !imageFile && !voiceBlob) return;
     chatSendButton.disabled = true;
     showChatSendError("");
+    var clientId = window.crypto && typeof window.crypto.randomUUID === "function"
+      ? window.crypto.randomUUID()
+      : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    var pendingMessage = appendLiveMessage({
+      id: "pending-" + clientId,
+      client_id: clientId,
+      sender_id: currentUserId,
+      sender_name: chatPanel.dataset.currentUserName,
+      sender_verified: chatPanel.dataset.currentUserVerified === "true",
+      text: text,
+      image: chatImagePreviewUrl,
+      audio: voicePreviewUrl,
+      created_at: new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}),
+      is_pending: true,
+    });
+    chatInput.value = "";
     try {
       var sent;
       if (imageFile || voiceBlob) {
         var formData = new FormData(chatForm);
+        formData.set("text", text);
+        formData.set("client_id", clientId);
         if (voiceBlob) {
           var extension = voiceBlob.type.indexOf("ogg") !== -1 ? "ogg" : voiceBlob.type.indexOf("mp4") !== -1 ? "m4a" : "weba";
           formData.append("audio", voiceBlob, "voice-message." + extension);
         }
         sent = await api("/api/messages/" + conversationId, formData);
       } else {
-        sent = await api("/api/messages/" + conversationId, {text: text});
+        sent = await api("/api/messages/" + conversationId, {text: text, client_id: clientId});
       }
-      chatInput.value = "";
+      reconcileLiveMessage(sent);
       clearChatPhoto();
       clearVoiceMessage();
-      appendLiveMessage(sent);
     } catch (error) {
+      if (pendingMessage && pendingMessage.classList.contains("is-sending")) {
+        knownMessageIds.delete(pendingMessage.dataset.messageId);
+        pendingMessage.remove();
+      }
+      if (!chatInput.value) chatInput.value = text;
       showChatSendError(error.message);
     } finally {
       chatSendButton.disabled = false;

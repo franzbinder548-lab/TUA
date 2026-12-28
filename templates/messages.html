@@ -17,7 +17,7 @@
         {% set unread_count = unread_counts.get(conversation.id, 0) %}
         {% set display_name = (conversation.title or 'Group chat') if conversation.is_group else (other.user.name if other and other.user.is_active else ('Deactivated account' if other else 'Account unavailable')) %}
         <div class="conversation-row-item" data-conversation-name="{{ display_name }}">
-          <a class="conversation-row{% if unread_count %} unread{% endif %}" href="{{ url_for('main.conversation', conversation_id=conversation.id) }}">
+          <a class="conversation-row{% if unread_count %} unread{% endif %}" data-conversation-id="{{ conversation.id }}" href="{{ url_for('main.conversation', conversation_id=conversation.id) }}">
             {% if conversation.is_group and conversation.picture %}<img class="avatar-fallback group-avatar group-avatar-image" data-view-picture src="{{ conversation.picture }}" alt="{{ display_name }}">
             {% elif conversation.is_group %}<div class="avatar-fallback group-avatar">{{ (conversation.title or 'G')[0]|upper }}</div>
             {% elif other and other.user.is_active %}<img class="avatar-fallback" data-view-picture src="{{ other.user.avatar }}" alt="{{ other.user.name }} profile picture">

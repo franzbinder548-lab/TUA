@@ -6,6 +6,7 @@ from flask_socketio import join_room, leave_room, emit
 from config import Config
 from extensions import db, migrate, login_manager, limiter, socketio, csrf
 from push_notifications import create_message_notifications, queue_notifications
+from realtime import emit_conversation_read, emit_unread_counts, publish_message
 
 
 def create_app(config_class=Config):
@@ -65,7 +66,10 @@ def create_app(config_class=Config):
 
     @socketio.on("connect")
     def handle_socket_connect():
-        return current_user.is_authenticated
+        if not current_user.is_authenticated:
+            return False
+        join_room(f"user_{current_user.id}")
+        emit_unread_counts(current_user.id)
 
     @socketio.on("join_conversation")
     def handle_join_conversation(data):
@@ -79,6 +83,30 @@ def create_app(config_class=Config):
         ).first()
         if participant:
             join_room(f"conversation_{conversation_id}")
+
+    @socketio.on("mark_conversation_read")
+    def handle_mark_conversation_read(data):
+        if not current_user.is_authenticated or not isinstance(data, dict):
+            return
+        try:
+            conversation_id = int(data.get("conversation_id", 0))
+        except (TypeError, ValueError):
+            return
+        from models import ConversationParticipant
+        participant = ConversationParticipant.query.filter_by(
+            conversation_id=conversation_id,
+            user_id=current_user.id,
+        ).first()
+        if not participant:
+            return
+        participant.last_read_at = datetime.utcnow()
+        db.session.commit()
+        emit_conversation_read(current_user.id, conversation_id)
+
+    @socketio.on("sync_unread_counts")
+    def handle_sync_unread_counts():
+        if current_user.is_authenticated:
+            emit_unread_counts(current_user.id)
 
     @socketio.on("leave_conversation")
     def handle_leave_conversation(data):
@@ -109,6 +137,9 @@ def create_app(config_class=Config):
             return
         conversation_id = int(data.get("conversation_id", 0))
         text = str(data.get("text", "")).strip()
+        client_id = data.get("client_id")
+        if not isinstance(client_id, str) or not client_id or len(client_id) > 64:
+            client_id = None
         if not text:
             return
         from models import ConversationParticipant, Message
@@ -122,7 +153,7 @@ def create_app(config_class=Config):
         notifications = create_message_notifications(message)
         db.session.commit()
         queue_notifications(notifications)
-        emit("new_message", {
+        publish_message({
             "conversation_id": conversation_id,
             "id": message.id,
             "sender_id": current_user.id,
@@ -134,7 +165,8 @@ def create_app(config_class=Config):
             "is_forwarded": message.is_forwarded,
             "created_at": message.created_at.strftime("%H:%M"),
             "created_at_iso": message.created_at.isoformat() + "Z",
-        }, to=f"conversation_{conversation_id}")
+            "client_id": client_id,
+        })
 
     return app
 

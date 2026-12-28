@@ -60,8 +60,7 @@ def run_workflow():
 
     landing_response = anonymous_client.get("/")
     assert landing_response.status_code == 200
-    assert b"TUA" in landing_response.data and b"data-app-splash" in landing_response.data
-    assert b'[data-theme="light"] .app-splash' in landing_response.data
+    assert b"TUA" in landing_response.data and b"data-app-splash" not in landing_response.data
     for path in ("/login", "/register"):
         response = anonymous_client.get(path)
         assert response.status_code == 200 and b"TUA" in response.data, path
@@ -81,6 +80,7 @@ def run_workflow():
         assert Image.open(BytesIO(icon_response.data)).size == (icon_size, icon_size)
     service_worker_response = anonymous_client.get("/sw.js")
     assert service_worker_response.status_code == 200
+    assert b"tua-shell-v4" in service_worker_response.data
     assert b'addEventListener("push"' in service_worker_response.data
     assert b'addEventListener("notificationclick"' in service_worker_response.data
     assert anonymous_client.get("/static/offline.html").status_code == 200
@@ -777,7 +777,9 @@ def run_workflow():
     socket_first = socketio.test_client(app, flask_test_client=client)
     socket_second = socketio.test_client(app, flask_test_client=second_client)
     assert socketio.server.eio.async_mode == "threading"
-    assert client.get("/home").status_code == 200
+    home_page = client.get("/home")
+    assert home_page.status_code == 200
+    assert b"socket.io.min.js" in home_page.data
     socket_first.emit("join_conversation", {"conversation_id": conversation_id})
     socket_second.emit("join_conversation", {"conversation_id": conversation_id})
     socket_first.emit("typing", {"conversation_id": conversation_id, "typing": True})
@@ -788,11 +790,43 @@ def run_workflow():
     live_events = socket_second.get_received()
     live_message = next(event["args"][0] for event in live_events if event["name"] == "new_message")
     assert live_message["text"] == "Live test"
+    activity_event = next(event["args"][0] for event in live_events if event["name"] == "conversation_message")
+    assert activity_event["unread_conversation_count"] == 1
+    assert activity_event["unread_messages"] >= 1
+    socket_second.emit("mark_conversation_read", {"conversation_id": conversation_id})
+    read_event = next(
+        event["args"][0]
+        for event in socket_second.get_received()
+        if event["name"] == "conversation_read"
+    )
+    assert read_event["unread_conversation_count"] == 0
     assert client.put(
         f"/api/messages/{live_message['id']}/pin",
         json={"pinned": True},
     ).json == {"is_pinned": True}
     assert any(event["name"] == "message_updated" for event in socket_second.get_received())
+    response = client.post(f"/api/messages/{conversation_id}", data={
+        "text": "HTTP live",
+        "client_id": "smoke-live-id",
+    })
+    assert response.status_code == 200
+    http_events = socket_second.get_received()
+    http_message = next(
+        event["args"][0]
+        for event in http_events
+        if event["name"] == "conversation_message"
+    )
+    notification_event = next(
+        event["args"][0]
+        for event in http_events
+        if event["name"] == "notification_created"
+    )
+    assert http_message["text"] == "HTTP live"
+    assert response.json["client_id"] == "smoke-live-id"
+    assert http_message["client_id"] == "smoke-live-id"
+    assert http_message["unread_conversation_count"] == 1
+    assert notification_event["text"] == "New message from First Test User"
+    assert notification_event["unread_notifications"] >= 1
     with app.app_context():
         notification = Notification.query.filter_by(
             user_id=second_user_id, type="message",

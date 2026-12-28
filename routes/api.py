@@ -26,6 +26,7 @@ from push_notifications import (
     queue_notifications,
     queue_push,
 )
+from realtime import emit_unread_counts, publish_message
 
 api_bp = Blueprint("api", __name__)
 
@@ -459,6 +460,7 @@ def save_post(post_id):
 def mark_notifications_read():
     Notification.query.filter_by(user_id=current_user.id, is_read=False).update({"is_read": True})
     db.session.commit()
+    emit_unread_counts(current_user.id)
     return jsonify({"ok": True})
 
 
@@ -623,6 +625,9 @@ def send_message(conversation_id):
     input_started = perf_counter()
     data = request.get_json(silent=True) or request.form
     text = (data.get("text") or "").strip()
+    client_id = data.get("client_id")
+    if not isinstance(client_id, str) or not client_id or len(client_id) > 64:
+        client_id = None
     upload = request.files.get("image")
     if upload and not upload.filename:
         upload = None
@@ -666,7 +671,7 @@ def send_message(conversation_id):
     queue_notifications(notifications)
     push_queue_ms = (perf_counter() - push_queue_started) * 1000
     socket_emit_started = perf_counter()
-    socketio.emit("new_message", {
+    payload = {
         "conversation_id": conversation_id,
         "id": message.id,
         "sender_id": current_user.id,
@@ -678,7 +683,9 @@ def send_message(conversation_id):
         "is_forwarded": message.is_forwarded,
         "created_at": message.created_at.strftime("%H:%M"),
         "created_at_iso": message.created_at.isoformat() + "Z",
-    }, to=f"conversation_{conversation_id}")
+        "client_id": client_id,
+    }
+    publish_message(payload)
     socket_emit_ms = (perf_counter() - socket_emit_started) * 1000
     current_app.logger.info(
         "message_send_timing conversation_id=%s membership_ms=%.2f input_ms=%.2f "
@@ -694,19 +701,7 @@ def send_message(conversation_id):
         socket_emit_ms,
         (perf_counter() - request_started) * 1000,
     )
-    return jsonify({
-        "id": message.id,
-        "conversation_id": conversation_id,
-        "sender_id": current_user.id,
-        "sender_name": current_user.name,
-        "sender_verified": current_user.is_verified,
-        "text": text,
-        "image": image_url,
-        "audio": audio_url,
-        "is_forwarded": message.is_forwarded,
-        "created_at": message.created_at.strftime("%H:%M"),
-        "created_at_iso": message.created_at.isoformat() + "Z",
-    })
+    return jsonify(payload)
 
 
 @api_bp.patch("/messages/<int:message_id>")
@@ -868,7 +863,7 @@ def forward_message(message_id):
         "created_at": forwarded.created_at.strftime("%H:%M"),
         "created_at_iso": forwarded.created_at.isoformat() + "Z",
     }
-    socketio.emit("new_message", payload, to=f"conversation_{target.id}")
+    publish_message(payload)
     return jsonify(payload)
 
 

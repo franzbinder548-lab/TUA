@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from extensions import db
 from models import ConversationParticipant, Notification, PushSubscription, User
+from realtime import publish_notification
 
 
 _PUSH_HOSTS = {
@@ -75,6 +76,7 @@ def push_is_configured(config):
 
 def queue_push(user_id, notification):
     app = current_app._get_current_object()
+    publish_notification(notification)
     if not push_is_configured(app.config):
         return
 
