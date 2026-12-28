@@ -1,0 +1,242 @@
+{% from "macros/brand.html" import brand_link, brand_mark %}
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TUA">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" href="{{ url_for('static', filename='images/tua-icon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/tua-icon-192.png') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <title>{% block title %}TUA{% endblock %}</title>
+  <script>
+    (function () {
+      var savedTheme = localStorage.getItem("tua-theme") || localStorage.getItem("circlo-theme");
+      savedTheme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
+      document.documentElement.dataset.theme = savedTheme;
+      localStorage.setItem("tua-theme", savedTheme);
+      document.querySelector('meta[name="theme-color"]').content = savedTheme === "dark" ? "#000000" : "#f7f8fc";
+    })();
+  </script>
+  <style>
+    .app-splash{--logo-highlight:#fff;--logo-mid:#c2c5cb;--logo-shadow:#747983;position:fixed;z-index:1000;inset:0;display:grid;place-items:center;background:#000;color:#fff;opacity:1;transition:opacity .24s ease,visibility .24s ease}[data-theme="light"] .app-splash{--logo-highlight:#292a2e;--logo-mid:#7e838c;--logo-shadow:#363940;background:#f7f8fc;color:#20212a}.app-splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}.app-splash-content{display:grid;justify-items:center}.splash-emblem{width:220px;height:auto;overflow:visible;animation:tua-splash-mark 1.2s ease-in-out infinite alternate;filter:drop-shadow(0 0 8px rgba(237,32,62,.45))}.app-splash-wordmark{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.app-splash-orbit{width:36px;height:2px;margin-top:-4px;border-radius:4px;background:linear-gradient(90deg,transparent,#ed203e,#ff8791,transparent);transform-origin:left;animation:tua-splash-line .9s ease-in-out infinite alternate}@keyframes tua-splash-mark{to{transform:translateY(-3px) scale(1.025)}}@keyframes tua-splash-line{to{transform:scaleX(.45);opacity:.55}}@media(prefers-reduced-motion:reduce){.app-splash,.splash-emblem,.app-splash-orbit{animation:none;transition:none}}
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <div class="app-splash" data-app-splash aria-hidden="true">
+    <div class="app-splash-content">{{ brand_mark("splash-emblem", "tua-splash-logo") }}<strong class="app-splash-wordmark">TUA</strong><span class="app-splash-orbit"></span></div>
+  </div>
+  {% if current_user.is_authenticated %}
+  <aside class="sidebar">
+    {{ brand_link(url_for('main.home')) }}
+    <button class="create-button sidebar-create" type="button" data-create-menu><span>＋</span><span>Create</span></button>
+    <button class="pwa-install-button" type="button" data-pwa-install hidden>Install TUA</button>
+    <nav class="side-nav" aria-label="Main navigation">
+      <a href="{{ url_for('main.home') }}" class="{% if request.endpoint == 'main.home' %}active{% endif %}"><span class="nav-icon">⌂</span><span>Home</span></a>
+      <a href="{{ url_for('main.discover') }}" class="{% if request.endpoint == 'main.discover' %}active{% endif %}"><span class="nav-icon">◉</span><span>Discover</span></a>
+      <a href="{{ url_for('main.matches') }}" class="{% if request.endpoint == 'main.matches' %}active{% endif %}"><span class="nav-icon">♡</span><span>Matches</span></a>
+      <a href="{{ url_for('main.events') }}" class="{% if request.endpoint == 'main.events' %}active{% endif %}"><span class="nav-icon">◇</span><span>Events</span></a>
+      <a href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}"><span class="nav-icon">□</span><span>Messages</span></a>
+      <a href="{{ url_for('main.notifications') }}" class="{% if request.endpoint == 'main.notifications' %}active{% endif %}"><span class="nav-icon">♢</span><span>Notifications</span>{% if unread_notifications %}<b class="nav-badge">{{ unread_notifications }}</b>{% endif %}</a>
+    </nav>
+    <div class="side-footer">
+      <button class="theme-toggle" type="button" aria-label="Toggle theme"><span>☾</span><span class="theme-label">Dark mode</span></button>
+      <a class="mini-profile" href="{{ url_for('main.profile') }}">
+        <img src="{{ current_user.avatar }}" alt="">
+        <span><strong>{{ current_user.name }}</strong><small>@{{ current_user.username }}</small></span>
+        <span>•••</span>
+      </a>
+    </div>
+  </aside>
+  <div class="create-menu" data-create-popup>
+    <button type="button" data-open-modal="post-modal">＋ New post</button>
+    <button type="button" data-open-modal="event-modal">◇ New event</button>
+  </div>
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <a href="{{ url_for('main.home') }}" class="{% if request.endpoint == 'main.home' %}active{% endif %}">
+      <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 10 8.5-7 8.5 7v9a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 19z"/><path d="M9 20.5v-6h6v6"/></svg>
+      <small>Home</small>
+    </a>
+    <a href="{{ url_for('main.discover') }}" class="{% if request.endpoint == 'main.discover' %}active{% endif %}">
+      <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.7 8.3-2.1 5.4-5.3 2 2-5.3z"/></svg>
+      <small>Discover</small>
+    </a>
+    <button class="mobile-nav-create" type="button" data-open-modal="post-modal" aria-label="Create post" title="Create post">
+      <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <small>Create</small>
+    </button>
+    <a href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}">
+      <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v9a2.5 2.5 0 0 1-2.5 2.5h-8L5 21v-2.5h0A2.5 2.5 0 0 1 2.5 16V7A2.5 2.5 0 0 1 5 4.5Z"/><path d="M7.5 9h9M7.5 13h6"/></svg>
+      <small>Messages</small>
+    </a>
+    <a href="{{ url_for('main.profile') }}" class="{% if request.endpoint in ['main.profile','main.user_profile','main.profile_edit'] %}active{% endif %}">
+      <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+      <small>Profile</small>
+    </a>
+    <button class="mobile-nav-install" type="button" data-pwa-install aria-label="Install TUA" title="Install TUA" hidden>
+      <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></svg>
+      <small>Install</small>
+    </button>
+  </nav>
+  {% endif %}
+  <div class="modal-backdrop tua-install-help" data-install-help hidden>
+    <section class="modal-card tua-install-card" role="dialog" aria-modal="true" aria-labelledby="tua-install-title">
+      <header>
+        <div><span class="eyebrow">TAKE TUA WITH YOU</span><strong id="tua-install-title">A little closer, every day</strong></div>
+        <button class="tua-install-close" type="button" data-close-install aria-label="Close install prompt">×</button>
+      </header>
+      <div class="tua-install-content">
+        {{ brand_mark("tua-install-emblem", "tua-install-logo") }}
+        <div>
+          <p data-install-instructions>Install TUA for a faster, full-screen experience and easy access to your conversations.</p>
+          <ul class="tua-install-benefits"><li>Open TUA right from your home screen</li><li>Stay close to your messages and community</li></ul>
+        </div>
+      </div>
+      <footer><button class="secondary-button" type="button" data-close-install>Maybe later</button><button class="primary-button" type="button" data-install-now>Install</button></footer>
+    </section>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="flash-stack">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+
+  <main class="{% if current_user.is_authenticated %}app-main{% else %}public-main{% endif %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  {% if current_user.is_authenticated %}
+  <div class="modal-backdrop post-modal-backdrop" data-modal="post-modal" hidden>
+    <section class="modal-card post-modal-card" role="dialog" aria-modal="true" aria-labelledby="post-modal-title">
+      <header class="post-modal-header">
+        <div><span class="post-modal-eyebrow">PHOTO POST</span><strong id="post-modal-title">Create post</strong></div>
+        <button class="post-publish-button" type="submit" form="create-post-form" disabled>Post</button>
+        <button class="post-modal-close" type="button" data-close-modal aria-label="Close post composer">×</button>
+      </header>
+      <form id="create-post-form" class="post-modal-form">
+        <div class="post-media-panel" id="post-media-panel">
+          <div class="post-upload-prompt">
+            <span class="post-upload-icon" aria-hidden="true">▧</span>
+            <strong>Add a photo to your post</strong>
+            <small>Choose a photo from your device or drop it here</small>
+            <label class="post-select-button" for="post-image">Select photo</label>
+            <small>JPG, PNG or WebP · up to 25 MB</small>
+          </div>
+          <img class="post-image-preview" id="post-image-preview" alt="Preview of the photo you're posting" hidden>
+          <label class="post-change-photo" id="post-change-photo" for="post-image" hidden>Change photo</label>
+          <input class="visually-hidden" id="post-image" type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+        </div>
+        <aside class="post-caption-panel">
+          <div class="post-author-row">
+            <img src="{{ current_user.avatar }}" alt="">
+            <div><strong>{{ current_user.name }}{% if current_user.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</strong><small>@{{ current_user.username }}</small></div>
+          </div>
+          <label class="post-caption-label" for="post-caption">Caption</label>
+          <textarea id="post-caption" name="text" maxlength="2200" placeholder="Write a caption… Add hashtags like #Nairobi or #Weekend"></textarea>
+          <div class="post-caption-meta"><span>Make it yours with hashtags</span><span id="post-caption-count">0/2,200</span></div>
+          <div class="post-upload-error" id="post-upload-error" role="alert" hidden></div>
+          <div class="post-modal-actions"><span id="post-upload-status">Select a photo to enable Post</span></div>
+        </aside>
+      </form>
+    </section>
+  </div>
+  <div class="modal-backdrop" data-modal="edit-post-modal" hidden>
+    <section class="modal-card edit-post-modal" role="dialog" aria-modal="true" aria-labelledby="edit-post-title">
+      <header><strong id="edit-post-title">Edit post</strong><button type="button" data-close-modal aria-label="Close edit post form">×</button></header>
+      <form id="edit-post-form" class="stack-form">
+        <label>Caption<textarea name="text" maxlength="2200" placeholder="Write a caption…"></textarea></label>
+        <label>Location<input name="location" maxlength="160" placeholder="Location"></label>
+        <p class="post-upload-error" id="edit-post-error" role="alert" hidden></p>
+        <div class="edit-post-actions"><button class="secondary-button" type="button" data-close-modal>Cancel</button><button class="primary-button" type="submit">Save changes</button></div>
+      </form>
+    </section>
+  </div>
+  <div class="modal-backdrop note-modal-backdrop" data-modal="note-modal" hidden>
+    <section class="modal-card note-modal-card" role="dialog" aria-modal="true" aria-labelledby="note-modal-title">
+      <header><div><span class="post-modal-eyebrow">QUICK UPDATE</span><strong id="note-modal-title">Add a note</strong></div><button type="button" data-close-modal aria-label="Close note composer">×</button></header>
+      <form id="note-form">
+        <p>Share a quick thought with everyone. Your note disappears after 24 hours.</p>
+        <textarea name="text" maxlength="60" placeholder="What’s on your mind?" required>{% if current_user_note %}{{ current_user_note.text }}{% endif %}</textarea>
+        <div class="note-form-footer"><span id="note-character-count">0/60</span><button class="primary-button" type="submit">{% if current_user_note %}Update note{% else %}Share note{% endif %}</button></div>
+        <div class="post-upload-error" id="note-error" role="alert" hidden></div>
+        {% if current_user_note %}<button class="note-delete-button" type="button" data-delete-note>Remove note</button>{% endif %}
+      </form>
+    </section>
+  </div>
+  <div class="modal-backdrop" data-modal="event-modal" hidden>
+    <section class="modal-card event-create-modal"><header><strong>Create an event</strong><button type="button" data-close-modal aria-label="Close event form">×</button></header>
+      <form id="create-event-form" class="stack-form" enctype="multipart/form-data">
+        <label class="event-photo-picker" for="event-cover"><span>▧</span><strong>Add an event photo</strong><small>Optional · JPG, PNG or WebP</small><input id="event-cover" type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+        <img class="event-cover-preview" id="event-cover-preview" alt="Event cover preview" hidden>
+        <input name="title" placeholder="Event title" required><input type="datetime-local" name="starts_at"><input name="location" placeholder="Location"><input name="category" placeholder="Category"><label class="event-field-label">Capacity<input type="number" name="capacity" min="1" max="100000" value="100"></label><label class="check-row event-online-check"><input type="checkbox" name="is_online"><span>Online event</span></label><textarea name="description" placeholder="Description"></textarea><div class="post-upload-error" id="event-form-error" role="alert" hidden></div><button class="primary-button" type="submit">Create event</button>
+      </form>
+    </section>
+  </div>
+  <div class="modal-backdrop profile-viewer-backdrop" data-modal="profile-post-modal" hidden>
+    <section class="profile-viewer" role="dialog" aria-modal="true" aria-label="Profile posts">
+      <header class="profile-viewer-header">
+        <div class="profile-viewer-author">
+          <img id="profile-post-avatar" alt="">
+          <div><strong id="profile-post-author"></strong><small id="profile-post-username"></small></div>
+          <span class="verified" id="profile-post-verified" aria-label="Verified account" hidden>✓</span>
+        </div>
+        <span class="profile-viewer-subtitle" id="profile-viewer-subtitle"></span>
+        <button class="profile-viewer-close" type="button" data-close-modal aria-label="Close photo viewer">×</button>
+      </header>
+      <div class="profile-viewer-feed" id="profile-post-feed" aria-label="Posts from this profile"></div>
+    </section>
+  </div>
+  <section class="profile-comment-sheet" id="profile-post-comment-sheet" data-open="false" role="region" aria-label="Comments" aria-hidden="true" inert>
+    <header class="profile-comment-sheet-header" data-sheet-handle>
+      <span class="profile-comment-sheet-grip" aria-hidden="true"></span>
+      <div><strong>Comments</strong><small id="profile-post-sheet-count" aria-live="polite"></small></div>
+    </header>
+    <div class="profile-comment-list" id="profile-post-comment-list" aria-live="polite"></div>
+    <p class="profile-comment-loading" id="profile-post-comment-loading">Loading comments…</p>
+    <form class="profile-comment-composer" id="profile-post-comment-form">
+      <img src="{{ current_user.avatar }}" alt="">
+      <input name="text" maxlength="500" placeholder="Add a comment…" required>
+      <button type="submit">Post</button>
+    </form>
+  </section>
+  <div class="modal-backdrop image-crop-backdrop" data-modal="image-crop-modal" hidden>
+    <section class="image-crop-dialog" role="dialog" aria-modal="true" aria-labelledby="image-crop-title">
+      <header>
+        <div><span class="eyebrow">PHOTO PREVIEW</span><h2 id="image-crop-title">Crop your photo</h2></div>
+        <button type="button" data-close-modal aria-label="Cancel photo crop">×</button>
+      </header>
+      <div class="image-crop-stage" id="image-crop-stage" tabindex="0" role="group" aria-label="Drag the photo to choose the crop">
+        <img id="image-crop-source" alt="Photo crop preview">
+      </div>
+      <div class="image-crop-controls">
+        <label for="image-crop-zoom">Zoom</label>
+        <input id="image-crop-zoom" type="range" min="1" max="3" step="0.05" value="1">
+        <output id="image-crop-zoom-value" for="image-crop-zoom">100%</output>
+      </div>
+      <p>Drag to position the photo. Use the zoom control or arrow keys to fine-tune it.</p>
+      <p class="image-crop-error" id="image-crop-error" role="alert" hidden></p>
+      <footer>
+        <button class="secondary-button" type="button" data-close-modal>Cancel</button>
+        <button class="primary-button" type="button" id="image-crop-apply">Use photo</button>
+      </footer>
+    </section>
+  </div>
+  <div class="modal-backdrop picture-viewer-backdrop" data-modal="picture-viewer" hidden>
+    <section class="picture-viewer-dialog" role="dialog" aria-modal="true" aria-label="Profile or group picture">
+      <button class="picture-viewer-close" type="button" data-close-modal aria-label="Close picture viewer">×</button>
+      <img id="picture-viewer-image" alt="">
+    </section>
+  </div>
+  {% endif %}
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

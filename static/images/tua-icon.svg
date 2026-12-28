@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset=".48" stop-color="#bcc1ca"/>
+      <stop offset=".53" stop-color="#fff"/>
+      <stop offset="1" stop-color="#777d87"/>
+    </linearGradient>
+    <radialGradient id="red-glow">
+      <stop stop-color="#ed203e" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#ed203e" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-50%" width="160%" height="200%">
+      <feGaussianBlur stdDeviation="9" result="blur"/>
+      <feFlood flood-color="#ed203e" flood-opacity=".9"/>
+      <feComposite in2="blur" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="#000"/>
+  <ellipse cx="270" cy="272" rx="220" ry="140" fill="url(#red-glow)"/>
+  <text x="256" y="292" text-anchor="middle" fill="url(#metal)" stroke="#707680" stroke-width="3" paint-order="stroke" font-family="Arial,Helvetica,sans-serif" font-size="174" font-style="italic" font-weight="900" letter-spacing="-12">TUA</text>
+  <path d="M78 335h356" fill="none" stroke="#ed203e" stroke-linecap="round" stroke-width="7" filter="url(#glow)"/>
+  <path d="M305 335h129" fill="none" stroke="#ff8791" stroke-linecap="round" stroke-width="3"/>
+</svg>

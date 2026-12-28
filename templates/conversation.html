@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}{{ (conversation.title or 'Group chat') if conversation.is_group else (other_user.name if other_user and other_user.is_active else ('Deactivated account' if other_user else 'Account unavailable')) }} · TUA{% endblock %}
+{% block content %}
+<section class="messages-layout conversation-page">
+  <aside class="conversation-list">
+    <header><h1>Messages</h1><button type="button" aria-label="New message" data-focus-message-search>＋</button></header>
+    <label class="chat-search">⌕ <input id="conversation-search" placeholder="Search conversations"></label>
+    <nav class="conversation-folders" aria-label="Chat folders">
+      <a class="active" href="{{ url_for('main.messages') }}">Inbox</a>
+      <a href="{{ url_for('main.messages', folder='archived') }}">Archived{% if archived_count %}<span>{{ archived_count }}</span>{% endif %}</a>
+    </nav>
+    <div class="conversation-rows">
+      {% for item in conversations %}
+        {% set other = (item.participants|rejectattr('user_id','equalto',current_user.id)|first) %}
+        {% set latest_message = (item.messages|selectattr('sender.is_active')|selectattr('deleted_at', 'none')|rejectattr('id', 'in', hidden_message_ids)|list|last) %}
+        {% set conversation_state = conversation_states.get(item.id) %}
+        {% set display_name = (item.title or 'Group chat') if item.is_group else (other.user.name if other and other.user.is_active else ('Deactivated account' if other else 'Account unavailable')) %}
+        <div class="conversation-row-item" data-conversation-name="{{ display_name }}">
+          <a class="conversation-row {% if item.id == conversation.id %}active{% endif %}" href="{{ url_for('main.conversation', conversation_id=item.id) }}">
+            {% if item.is_group and item.picture %}<img class="avatar-fallback group-avatar group-avatar-image" data-view-picture src="{{ item.picture }}" alt="{{ display_name }} group picture">
+            {% elif item.is_group %}<div class="avatar-fallback group-avatar">{{ (item.title or 'G')[0]|upper }}</div>
+            {% elif other and other.user.is_active %}<img class="avatar-fallback" data-view-picture src="{{ other.user.avatar }}" alt="{{ other.user.name }} profile picture">
+            {% elif other %}<div class="avatar-fallback">D</div>
+            {% else %}<div class="avatar-fallback" aria-label="Account unavailable">?</div>{% endif %}
+            <div><strong>{{ display_name }}{% if not item.is_group and other and other.user.is_active and other.user.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</strong><small>{% if not item.is_group and not other %}This account is no longer available{% elif latest_message %}{{ latest_message.text or ('📷 Photo' if latest_message.image else ('🎤 Voice message' if latest_message.audio else 'Message')) }}{% else %}Start the conversation{% endif %}</small></div>
+            <time>{% if latest_message %}{{ latest_message.created_at.strftime('%H:%M') }}{% else %}New{% endif %}</time>
+          </a>
+          <details class="conversation-row-actions">
+            <summary aria-label="Conversation options" title="Conversation options">⋯</summary>
+            <div class="conversation-row-menu" role="menu">
+              <form action="{{ url_for('main.archive_conversation', conversation_id=item.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="archived" value="{{ 'false' if conversation_state and conversation_state.is_archived else 'true' }}">
+                <button type="submit" role="menuitem">{{ 'Unarchive chat' if conversation_state and conversation_state.is_archived else 'Archive chat' }}</button>
+              </form>
+              <form action="{{ url_for('main.delete_conversation_for_me', conversation_id=item.id) }}" method="post" data-confirm-delete-chat>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="delete-chat-action" type="submit" role="menuitem">Delete chat</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      {% endfor %}
+    </div>
+  </aside>
+  <div class="chat-panel" data-conversation-id="{{ conversation.id }}" data-current-user-id="{{ current_user.id }}">
+    <header>
+      {% if conversation.is_group and conversation.picture %}<img class="avatar-fallback group-avatar group-avatar-image" data-view-picture tabindex="0" role="button" aria-label="View {{ conversation.title or 'Group chat' }} group picture" src="{{ conversation.picture }}" alt="{{ conversation.title or 'Group chat' }} group picture">
+      {% elif conversation.is_group %}<div class="avatar-fallback group-avatar">{{ (conversation.title or 'G')[0]|upper }}</div>
+      {% elif other_user and other_user.is_active %}<img class="avatar-fallback" data-view-picture tabindex="0" role="button" aria-label="View {{ other_user.name }} profile picture" src="{{ other_user.avatar }}" alt="{{ other_user.name }} profile picture">
+      {% elif other_user %}<div class="avatar-fallback">D</div>
+      {% else %}<div class="avatar-fallback" aria-label="Account unavailable">?</div>{% endif %}
+      <div><strong>{{ (conversation.title or 'Group chat') if conversation.is_group else (other_user.name if other_user and other_user.is_active else ('Deactivated account' if other_user else 'Account unavailable')) }}{% if not conversation.is_group and other_user and other_user.is_active and other_user.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</strong><small>{% if conversation.is_group %}{{ participants|selectattr('is_active')|list|length }} active members{% elif other_user and other_user.is_active %}@{{ other_user.username }} · Active now{% elif other_user %}Account deactivated{% else %}This account is no longer available{% endif %}</small></div>
+      {% if conversation.is_group and conversation.created_by_id == current_user.id %}<button class="group-manage-trigger" type="button" data-open-modal="manage-group-modal">Manage group</button>{% else %}<span aria-hidden="true"></span>{% endif %}
+    </header>
+    {% set pinned_messages = visible_messages|selectattr('is_pinned')|list %}
+    {% set latest_pinned_message = pinned_messages|last if pinned_messages else none %}
+    <button class="chat-pinned-banner" id="chat-pinned-banner" type="button" data-pinned-message-id="{{ latest_pinned_message.id if latest_pinned_message else '' }}" {% if not latest_pinned_message %}hidden{% endif %}>
+      <span class="chat-pinned-icon" aria-hidden="true">📌</span>
+      <span class="chat-pinned-copy"><small data-pinned-label>{{ 'Pinned messages · ' ~ pinned_messages|length if latest_pinned_message else 'Pinned message' }}</small><strong data-pinned-preview>{% if latest_pinned_message %}{{ latest_pinned_message.text or ('📷 Photo' if latest_pinned_message.image else ('🎤 Voice message' if latest_pinned_message.audio else 'Message')) }}{% else %}Pinned message{% endif %}</strong></span>
+      <span class="chat-pinned-arrow" aria-hidden="true">⌄</span>
+    </button>
+    <div class="chat-messages" id="chat-messages">
+      {% for message in visible_messages|sort(attribute='created_at') %}
+        {% set message_state = message_states.get(message.id) %}
+        <div class="chat-message {% if message.sender_id == current_user.id %}outgoing{% endif %}{% if message.deleted_at %} is-deleted{% endif %}" data-message-id="{{ message.id }}" data-sender-id="{{ message.sender_id }}" data-created-at="{{ message.created_at.isoformat() }}Z" data-can-edit="{{ 'true' if message.id in editable_message_ids else 'false' }}" data-deleted="{{ 'true' if message.deleted_at else 'false' }}">
+          <div class="chat-message-heading">
+            <small>{{ message.sender.name }}{% if message.sender.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</small>
+            <button class="chat-message-menu-trigger" type="button" aria-label="Message options" aria-haspopup="menu" aria-expanded="false" data-message-menu-trigger>⋯</button>
+          </div>
+          {% if message.deleted_at %}
+            <p class="chat-message-deleted">{{ 'You deleted this message' if message.sender_id == current_user.id else 'This message was deleted' }}</p>
+          {% else %}
+            {% if message.is_forwarded %}<small class="chat-message-forwarded">↪ Forwarded</small>{% endif %}
+            {% if message.image %}<img class="message-image" src="{{ message.image }}" alt="Image from {{ message.sender.name }}" loading="lazy">{% endif %}
+            {% if message.audio %}<audio class="message-audio" controls preload="metadata" src="{{ message.audio }}">Your browser does not support audio playback.</audio>{% endif %}
+            {% if message.text %}<p class="chat-message-text">{{ message.text }}</p>{% endif %}
+          {% endif %}
+          <footer class="chat-message-meta">
+            <span class="chat-message-star" data-message-star {% if not message_state or not message_state.is_starred %}hidden{% endif %}>☆ Starred</span>
+            <span class="chat-message-pin" data-message-pin {% if not message.is_pinned %}hidden{% endif %}>📌 Pinned</span>
+            <small class="chat-message-edited" data-message-edited {% if not message.edited_at %}hidden{% endif %}>Edited</small>
+            <time>{{ message.created_at.strftime('%H:%M') }}</time>
+          </footer>
+        </div>
+      {% else %}
+        <div class="chat-welcome"><div class="avatar-fallback">{% if conversation.is_group %}{{ (conversation.title or 'G')[0]|upper }}{% elif other_user and other_user.is_active %}{{ other_user.name[0] }}{% elif other_user %}D{% else %}C{% endif %}</div><h3>{{ (conversation.title or 'Group chat') if conversation.is_group else (other_user.name if other_user and other_user.is_active else ('Deactivated account' if other_user else 'Conversation')) }}</h3><p>Send a message to start the conversation.</p></div>
+      {% endfor %}
+      <div class="typing-indicator" id="typing-indicator" hidden><span></span><span></span><span></span><b></b></div>
+    </div>
+    <div class="chat-message-actions" id="chat-message-actions" role="menu" aria-label="Message actions" hidden>
+      <button type="button" role="menuitem" data-message-action="edit">✎ <span>Edit message</span></button>
+      <button type="button" role="menuitem" data-message-action="delete-me">◌ <span>Delete for me</span></button>
+      <button type="button" role="menuitem" data-message-action="delete-everyone">⌫ <span>Delete for everyone</span></button>
+      <hr>
+      <button type="button" role="menuitem" data-message-action="forward">↗ <span>Forward</span></button>
+      <button type="button" role="menuitem" data-message-action="star">☆ <span>Star</span></button>
+      <button type="button" role="menuitem" data-message-action="pin">⌖ <span>Pin</span></button>
+      <button type="button" role="menuitem" data-message-action="copy">▢ <span>Copy</span></button>
+    </div>
+    <p class="chat-action-status" data-chat-action-status role="status" aria-live="polite" hidden></p>
+    <form class="chat-composer" method="post" enctype="multipart/form-data" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="chat-attachment" for="chat-image" title="Attach a photo" aria-label="Attach a photo">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="9" cy="9" r="1.5"/><path d="m5 17 4.5-4.5 3 3L15 13l4 4"/></svg>
+      </label>
+      <input id="chat-image" class="visually-hidden" type="file" name="image" accept="image/jpeg,image/png,image/webp">
+      <button class="chat-voice-button" id="chat-voice-toggle" type="button" title="Record a voice message" aria-label="Record a voice message">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"/></svg>
+        <span aria-hidden="true"></span>
+      </button>
+      <input name="text" placeholder="Write a message…" autocomplete="off" aria-label="Write a message">
+      <button class="send-button" type="submit" aria-label="Send message">➤</button>
+      <div class="chat-image-preview" id="chat-image-preview" hidden><img id="chat-image-preview-image" alt="Selected photo preview"><span id="chat-image-name"></span><button type="button" id="chat-image-remove" aria-label="Remove selected photo">×</button></div>
+      <div class="chat-audio-preview" id="chat-audio-preview" hidden><audio id="chat-audio-preview-player" controls preload="metadata"></audio><span id="chat-audio-name">Voice message ready</span><button type="button" id="chat-audio-remove" aria-label="Remove voice message">×</button></div>
+      <p class="chat-recording-status" id="chat-recording-status" role="status" aria-live="polite" hidden></p>
+      <p class="chat-send-error" id="chat-send-error" role="alert" hidden></p>
+    </form>
+  </div>
+</section>
+<dialog class="chat-forward-dialog" id="chat-forward-dialog" aria-labelledby="chat-forward-title">
+  <form id="chat-forward-form">
+    <header>
+      <div><span class="eyebrow">SHARE A MOMENT</span><strong id="chat-forward-title">Forward message</strong></div>
+      <button type="button" data-close-forward aria-label="Close forward menu">×</button>
+    </header>
+    <p class="chat-forward-hint">Choose a conversation to send this message to.</p>
+    <div class="chat-forward-choices">
+      {% for item in conversations if item.id != conversation.id %}
+        {% set other = (item.participants|rejectattr('user_id', 'equalto', current_user.id)|first) %}
+        {% set target_name = (item.title or 'Group chat') if item.is_group else (other.user.name if other and other.user.is_active else 'Deactivated account') %}
+        <label class="chat-forward-choice">
+          <input type="radio" name="conversation_id" value="{{ item.id }}" required>
+          {% if item.is_group and item.picture %}<img src="{{ item.picture }}" alt="">
+          {% elif not item.is_group and other and other.user.is_active %}<img src="{{ other.user.avatar }}" alt="">
+          {% else %}<span class="chat-forward-avatar">{{ target_name[0]|upper }}</span>{% endif %}
+          <span><strong>{{ target_name }}</strong><small>{% if item.is_group %}Group chat{% else %}@{{ other.user.username if other and other.user.is_active else 'unavailable' }}{% endif %}</small></span>
+          <span class="chat-forward-check" aria-hidden="true">✓</span>
+        </label>
+      {% else %}
+        <p class="chat-forward-empty">Start another conversation before forwarding a message.</p>
+      {% endfor %}
+    </div>
+    <p class="chat-forward-error" data-forward-error role="alert" hidden></p>
+    <footer>
+      <button class="secondary-button" type="button" data-close-forward>Cancel</button>
+      <button class="primary-button" type="submit" data-forward-submit disabled>Forward</button>
+    </footer>
+  </form>
+</dialog>
+{% if conversation.is_group and conversation.created_by_id == current_user.id %}
+<div class="modal-backdrop" data-modal="manage-group-modal" data-group-id="{{ conversation.id }}" hidden>
+  <section class="modal-card group-management-modal" role="dialog" aria-modal="true" aria-labelledby="manage-group-title">
+    <header><strong id="manage-group-title">Manage {{ conversation.title or 'group' }}</strong><button type="button" data-close-modal aria-label="Close group management">×</button></header>
+    <section class="group-management-section">
+      <h3>Group picture</h3>
+      <div class="group-picture-setting">
+        {% if conversation.picture %}<img id="group-picture-preview" class="group-picture-preview" src="{{ conversation.picture }}" alt="Current group picture">
+        {% else %}<div id="group-picture-preview" class="group-avatar group-picture-placeholder group-picture-preview">{{ (conversation.title or 'G')[0]|upper }}</div>{% endif %}
+        <form id="group-picture-form" class="stack-form">
+          <label>Choose and crop a square profile picture<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label>
+          <p class="group-management-error" id="group-picture-error" role="alert" hidden></p>
+          <button class="secondary-button" type="submit">Save picture</button>
+        </form>
+      </div>
+    </section>
+    <section class="group-management-section">
+      <h3>Members</h3>
+      <div id="group-current-members" class="group-current-members">
+        {% for member in participants %}
+        <div class="group-manage-member" data-group-member-id="{{ member.id }}">
+          {% if member.is_active %}<img data-view-picture tabindex="0" role="button" aria-label="View {{ member.name }} profile picture" src="{{ member.avatar }}" alt="{{ member.name }} profile picture">
+          {% else %}<div class="avatar-fallback">D</div>{% endif %}
+          <span><strong>{{ member.name if member.is_active else 'Deactivated account' }}</strong><small>{% if member.id == conversation.created_by_id %}Creator{% elif not member.is_active %}Deactivated{% else %}@{{ member.username }}{% endif %}</small></span>
+          {% if member.id == conversation.created_by_id %}<span class="group-creator-badge">Creator</span>
+          {% else %}<button class="group-remove-member" type="button" data-remove-group-member data-user-id="{{ member.id }}">Remove</button>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="group-management-section">
+      <h3>Add people</h3>
+      <input id="group-manage-search" type="search" placeholder="Search by name or username" autocomplete="off">
+      <div id="group-manage-results" class="group-user-results" role="listbox" aria-label="People to add"></div>
+      <p class="group-management-error" id="group-manage-error" role="alert" hidden></p>
+    </section>
+    <section class="group-management-danger">
+      <div><strong>Delete group</strong><p>This permanently deletes the group, its messages, and its picture.</p></div>
+      <button class="danger-button" type="button" id="delete-group">Delete group</button>
+      <p class="group-management-error" id="delete-group-error" role="alert" hidden></p>
+    </section>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/socket.io.min.js') }}"></script>
+{% endblock %}

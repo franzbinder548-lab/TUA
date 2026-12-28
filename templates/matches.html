@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "macros/discovery_nav.html" import discovery_navigation %}
+{% block title %}Matches · TUA{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">YOUR CONNECTIONS</span><h1>Matches</h1></div></div>
+{{ discovery_navigation('matches') }}
+<section class="people-grid">{% for person in people %}<article class="match-card"><div class="portrait portrait-{{ loop.index % 3 + 1 }}"></div><div><h3>{{ person.name }}</h3><p>{{ person.location }}</p><button class="secondary-button" data-start-chat="{{ person.id }}">Say hello</button></div></article>{% else %}<div class="empty-card wide"><span>♡</span><h2>Your next match is out there</h2><p>Visit Discover and share some interest.</p><a class="primary-button" href="{{ url_for('main.discover') }}">Start discovering</a></div>{% endfor %}</section>
+{% endblock %}

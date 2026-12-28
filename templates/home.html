@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "macros/brand.html" import brand_link %}
+{% block title %}Home · TUA{% endblock %}
+{% block content %}
+<div class="content-grid">
+<section class="feed-column">
+  <section class="notes-section" aria-label="Notes">
+    <div class="home-notes-row">
+      {{ brand_link(url_for('main.home'), "home-feed-brand", "tua-home-feed-logo") }}
+      <div class="notes-strip">
+        <button class="note-item note-own" type="button" data-open-modal="note-modal">
+          <span class="note-bubble note-bubble-own">{% if current_user_note %}{{ current_user_note.text }}{% else %}Add a note…{% endif %}</span>
+          <span class="note-avatar-wrap"><img src="{{ current_user.avatar }}" alt=""><span class="note-add-icon">＋</span></span>
+          <small>Your note</small>
+        </button>
+        {% for note in notes if note.user_id != current_user.id %}
+        <div class="note-item">
+          <span class="note-bubble">{{ note.text }}</span>
+          <span class="note-avatar-wrap"><img src="{{ note.user.avatar }}" alt=""></span>
+          <small>{{ note.user.name.split()[0] }}</small>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% for post in posts %}
+  <article class="post-card" id="post-{{ post.id }}" data-post-id="{{ post.id }}"
+    data-post-owner="{{ 'true' if post.user_id == current_user.id else 'false' }}"
+    data-caption="{{ post.text }}" data-location="{{ post.location or '' }}">
+    <header>
+      <a href="{{ url_for('main.user_profile', username=post.author.username) }}"><img src="{{ post.author.avatar }}" alt=""></a>
+      <div><strong>{{ post.author.name }}</strong>{% if post.author.is_verified %}<span class="verified">✓</span>{% endif %}<small>@{{ post.author.username }} · {{ post.created_at.strftime('%b %d') }}</small></div>
+    </header>
+    {% if post.image %}<img class="post-image" src="{{ post.image }}" alt="Photo posted by {{ post.author.name }}" loading="lazy" decoding="async">{% endif %}
+    {% if post.text %}<p class="post-caption">{{ post.text }}</p>{% endif %}
+    {% if post.hashtags %}<div class="post-hashtags">{% for tag in post.hashtags %}<span>#{{ tag }}</span>{% endfor %}</div>{% endif %}
+    {% if post.location %}<small class="post-location">⌖ {{ post.location }}</small>{% endif %}
+    <footer>
+      <button class="like-button{% if current_user in post.likes %} liked{% endif %}" data-like-post="{{ post.id }}" aria-label="{{ 'Unlike post' if current_user in post.likes else 'Like post' }}" aria-pressed="{{ 'true' if current_user in post.likes else 'false' }}" title="{{ 'Unlike post' if current_user in post.likes else 'Like post' }}">
+        <svg class="post-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
+        <span>{{ post.active_likes_count }}</span>
+      </button>
+      <button type="button" data-open-post-comments data-post-id="{{ post.id }}" data-image="{{ post.image }}" data-caption="{{ post.text }}" data-author="{{ post.author.name }}" data-username="{{ post.author.username }}" data-avatar="{{ post.author.avatar }}" data-verified="{{ 'true' if post.author.is_verified else 'false' }}" data-created="{{ post.created_at.strftime('%b %d, %Y') }}" data-likes="{{ post.active_likes_count }}" data-comments="{{ post.active_comments_count }}" data-liked="{{ 'true' if current_user in post.likes else 'false' }}" aria-label="View {{ post.active_comments_count }} comments" title="Comments">
+        <svg class="post-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-5.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8 11h8M8 14h5"/></svg>
+        <span data-profile-comment-count>{{ post.active_comments_count }}</span>
+      </button>
+      <button type="button" data-share-post="{{ post.id }}" aria-label="Share post" title="Share post">
+        <svg class="post-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8M5 12v7h14v-7"/></svg>
+      </button>
+      <button type="button" class="save" data-save-post="{{ post.id }}" aria-label="Save post" aria-pressed="false" title="Save post">
+        <svg class="post-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z"/></svg>
+      </button>
+    </footer>
+  </article>
+  {% else %}
+  <div class="empty-card photo-empty"><span>▧</span><h2>No photos yet</h2><p>Share a photo and caption to start your circle’s feed.</p><button class="primary-button" type="button" data-open-modal="post-modal">Share a photo</button></div>
+  {% endfor %}
+</section>
+<aside class="right-column">
+  <section class="side-card"><header><strong>Upcoming nearby</strong><a href="{{ url_for('main.events') }}">See all</a></header>{% for event in events %}<a class="event-mini" href="{{ url_for('main.event_detail', event_id=event.id) }}"><div class="date-box"><small>{{ event.starts_at.strftime('%b') }}</small><strong>{{ event.starts_at.day }}</strong></div><div><strong>{{ event.title }}</strong><small>{{ event.location }}</small></div></a>{% endfor %}</section>
+</aside></div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Admin · TUA{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">ADMINISTRATION</span><h1>Platform overview</h1></div></div>
+<section class="stats-grid">{% for label,count in [('Users',stats.users),('Posts',stats.posts),('Events',stats.events)] %}<article><small>{{ label }}</small><strong>{{ count }}</strong><span>+12% this month</span></article>{% endfor %}</section>
+<section class="settings-card"><h2>Moderation queue</h2><p>There are no open reports requiring review.</p></section>
+{% endblock %}

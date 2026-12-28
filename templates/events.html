@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Events · TUA{% endblock %}
+{% block content %}
+<div class="events-page">
+  <section class="events-heading">
+    <div><span class="eyebrow">GOOD THINGS HAPPEN TOGETHER</span><h1>Find your next moment.</h1><p>Meet people, discover local happenings, and make plans worth looking forward to.</p></div>
+    <button class="primary-button" type="button" data-open-modal="event-modal">＋ Create event</button>
+  </section>
+  <nav class="event-filters" aria-label="Filter events">
+    <a class="{% if active_filter == 'upcoming' %}active{% endif %}" href="{{ url_for('main.events', when='upcoming') }}">Upcoming</a>
+    <a class="{% if active_filter == 'today' %}active{% endif %}" href="{{ url_for('main.events', when='today') }}">Today</a>
+    <a class="{% if active_filter == 'weekend' %}active{% endif %}" href="{{ url_for('main.events', when='weekend') }}">This weekend</a>
+    <a class="{% if active_filter == 'mine' %}active{% endif %}" href="{{ url_for('main.events', when='mine') }}">My events</a>
+  </nav>
+  {% if events %}
+    <section class="event-grid" aria-label="Events">
+      {% for event in events %}
+        <article class="event-card">
+          <a class="event-card-cover" href="{{ url_for('main.event_detail', event_id=event.id) }}" aria-label="View {{ event.title }}">
+            <img src="{{ event.cover or url_for('static', filename='images/event.svg') }}" alt="" loading="lazy" decoding="async">
+            <span class="event-date-badge"><small>{{ event.starts_at.strftime('%b') }}</small><strong>{{ event.starts_at.day }}</strong></span>
+            <span class="event-category">{{ event.category }}</span>
+          </a>
+          <div class="event-card-content">
+            <p class="event-card-time">{{ event.starts_at.strftime('%A · %H:%M') }}</p>
+            <h2><a href="{{ url_for('main.event_detail', event_id=event.id) }}">{{ event.title }}</a></h2>
+            <p class="event-card-location"><span aria-hidden="true">⌖</span>{{ event.location or 'Online event' }}</p>
+            <footer><span>Hosted by {{ event.organiser.name }}</span><a class="event-card-link" href="{{ url_for('main.event_detail', event_id=event.id) }}">View event <span aria-hidden="true">→</span></a></footer>
+          </div>
+        </article>
+      {% endfor %}
+    </section>
+  {% else %}
+    <section class="events-empty">
+      <span class="events-empty-icon" aria-hidden="true">✦</span>
+      <h2>{% if active_filter == 'today' %}Nothing on the calendar today.{% elif active_filter == 'weekend' %}No plans found this weekend.{% elif active_filter == 'mine' %}Your event list is still empty.{% else %}The next great plan is waiting.{% endif %}</h2>
+      <p>{% if active_filter == 'mine' %}Request to attend an event or create one of your own.{% else %}Try another filter or be the one who brings everyone together.{% endif %}</p>
+      <button class="primary-button" type="button" data-open-modal="event-modal">＋ Create an event</button>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

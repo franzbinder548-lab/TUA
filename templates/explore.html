@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Explore · TUA{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">EXPLORE CIRCLo</span><h1>Discover something new</h1></div></div>
+<div class="explore-search"><span>⌕</span><form action="{{ url_for('main.explore') }}"><input name="q" placeholder="People, events, interests"></form></div>
+<div class="filter-row"><button class="active">Trending</button><button>People</button><button>Events</button><button>Photography</button></div>
+<section class="explore-grid">{% for post in posts[:9] %}<article class="explore-card">{% if post.image %}<img class="explore-photo" src="{{ post.image }}" alt="{{ post.text or 'Photo post' }}" loading="lazy" decoding="async">{% else %}<div class="explore-art art-{{ loop.index % 4 }}">{{ post.author.name[0] }}</div>{% endif %}<div><small>{{ post.author.name }}{% if post.author.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</small><p>{{ post.text }}</p></div></article>{% endfor %}</section>
+{% endblock %}

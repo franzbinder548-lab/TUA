@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "macros/discovery_nav.html" import discovery_navigation %}
+{% if active_section == 'sent' %}
+  {% set page_title = 'People you like' %}
+  {% set empty_title = 'No likes sent yet' %}
+  {% set empty_message = 'Explore Discover and like people you would like to know.' %}
+{% else %}
+  {% set page_title = 'People who like you' %}
+  {% set empty_title = 'No likes yet' %}
+  {% set empty_message = 'When someone likes your profile, they will appear here.' %}
+{% endif %}
+{% block title %}{{ page_title }} · TUA{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">YOUR CONNECTIONS</span><h1>{{ page_title }}</h1></div></div>
+{{ discovery_navigation(active_section) }}
+<section class="connection-grid" aria-label="{{ page_title }}">
+  {% for person in people %}
+    <article class="connection-card">
+      <a class="connection-avatar portrait portrait-{{ loop.index % 3 + 1 }}" href="{{ url_for('main.user_profile', username=person.username) }}" aria-label="View {{ person.name }}'s profile">
+        <img src="{{ person.avatar }}" alt="">
+      </a>
+      <div class="connection-details">
+        <strong>{{ person.name }}</strong>
+        <small>@{{ person.username }}</small>
+      </div>
+      <a class="secondary-button" href="{{ url_for('main.user_profile', username=person.username) }}">View profile</a>
+    </article>
+  {% else %}
+    <div class="empty-card wide"><span aria-hidden="true">{% if active_section == 'sent' %}♡{% else %}♥{% endif %}</span><h2>{{ empty_title }}</h2><p>{{ empty_message }}</p>{% if active_section == 'sent' %}<a class="primary-button" href="{{ url_for('main.discover') }}">Start discovering</a>{% endif %}</div>
+  {% endfor %}
+</section>
+{% endblock %}

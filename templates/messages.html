@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Messages · TUA{% endblock %}
+{% block content %}
+<section class="messages-layout conversation-index">
+  <aside class="conversation-list">
+    <header><h1>{{ 'Archived chats' if archived_view else 'Messages' }}</h1><button type="button" aria-label="New message" data-focus-message-search>＋</button></header>
+    <label class="chat-search">⌕ <input id="conversation-search" placeholder="Search conversations"></label>
+    <nav class="conversation-folders" aria-label="Chat folders">
+      <a class="{% if not archived_view %}active{% endif %}" href="{{ url_for('main.messages') }}">Inbox</a>
+      <a class="{% if archived_view %}active{% endif %}" href="{{ url_for('main.messages', folder='archived') }}">Archived{% if archived_count %}<span>{{ archived_count }}</span>{% endif %}</a>
+    </nav>
+    <div class="conversation-rows">
+      {% for conversation in conversations %}
+        {% set other = (conversation.participants|rejectattr('user_id','equalto',current_user.id)|first) %}
+        {% set latest_message = (conversation.messages|selectattr('sender.is_active')|selectattr('deleted_at', 'none')|rejectattr('id', 'in', hidden_message_ids)|list|last) %}
+        {% set conversation_state = conversation_states.get(conversation.id) %}
+        {% set display_name = (conversation.title or 'Group chat') if conversation.is_group else (other.user.name if other and other.user.is_active else ('Deactivated account' if other else 'Account unavailable')) %}
+        <div class="conversation-row-item" data-conversation-name="{{ display_name }}">
+          <a class="conversation-row" href="{{ url_for('main.conversation', conversation_id=conversation.id) }}">
+            {% if conversation.is_group and conversation.picture %}<img class="avatar-fallback group-avatar group-avatar-image" data-view-picture src="{{ conversation.picture }}" alt="{{ display_name }}">
+            {% elif conversation.is_group %}<div class="avatar-fallback group-avatar">{{ (conversation.title or 'G')[0]|upper }}</div>
+            {% elif other and other.user.is_active %}<img class="avatar-fallback" data-view-picture src="{{ other.user.avatar }}" alt="{{ other.user.name }} profile picture">
+            {% elif other %}<div class="avatar-fallback">D</div>
+            {% else %}<div class="avatar-fallback" aria-label="Account unavailable">?</div>{% endif %}
+            <div><strong>{{ display_name }}{% if not conversation.is_group and other and other.user.is_active and other.user.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</strong><small>{% if not conversation.is_group and not other %}This account is no longer available{% elif latest_message %}{{ latest_message.text or ('📷 Photo' if latest_message.image else ('🎤 Voice message' if latest_message.audio else 'Message')) }}{% else %}Start the conversation{% endif %}</small></div>
+            <time>{% if latest_message %}{{ latest_message.created_at.strftime('%H:%M') }}{% else %}New{% endif %}</time>
+          </a>
+          <details class="conversation-row-actions">
+            <summary aria-label="Conversation options" title="Conversation options">⋯</summary>
+            <div class="conversation-row-menu" role="menu">
+              <form action="{{ url_for('main.archive_conversation', conversation_id=conversation.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="archived" value="{{ 'false' if conversation_state and conversation_state.is_archived else 'true' }}">
+                <button type="submit" role="menuitem">{{ 'Unarchive chat' if conversation_state and conversation_state.is_archived else 'Archive chat' }}</button>
+              </form>
+              <form action="{{ url_for('main.delete_conversation_for_me', conversation_id=conversation.id) }}" method="post" data-confirm-delete-chat>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="delete-chat-action" type="submit" role="menuitem">Delete chat</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      {% else %}
+        <div class="empty-chat"><p>{{ 'No archived chats yet.' if archived_view else 'No conversations yet.' }}</p></div>
+      {% endfor %}
+    </div>
+  </aside>
+  <div class="chat-empty"><div class="chat-illustration">□</div><h2>Select a conversation</h2><p>Choose a person or start a new message.</p></div>
+</section>
+<button class="group-create-fab" type="button" data-open-modal="group-chat-modal" aria-label="Create group chat" title="Create group chat">＋</button>
+<div class="modal-backdrop" data-modal="group-chat-modal" hidden>
+  <section class="modal-card group-chat-modal" role="dialog" aria-modal="true" aria-labelledby="group-chat-title">
+    <header><strong id="group-chat-title">Create a group chat</strong><button type="button" data-close-modal aria-label="Close group chat form">×</button></header>
+    <form id="group-chat-form" class="stack-form">
+      <label>Group name<input name="title" maxlength="180" placeholder="Name your group" required></label>
+      <label for="group-user-search">Add people</label>
+      <input id="group-user-search" type="search" placeholder="Search by name or username" autocomplete="off">
+      <div id="group-selected-users" class="group-selected-users" aria-live="polite"></div>
+      <div id="group-user-results" class="group-user-results" role="listbox" aria-label="People to add"></div>
+      <p class="post-upload-error" id="group-chat-error" role="alert" hidden></p>
+      <button class="primary-button" type="submit">Create group</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{
+  "id": "/",
+  "name": "TUA — Find your people",
+  "short_name": "TUA",
+  "description": "Meet people, share moments, and find your community with TUA.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["social", "lifestyle"],
+  "icons": [
+    {
+      "src": "/static/images/tua-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/images/tua-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/images/tua-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open home",
+      "short_name": "Home",
+      "url": "/home",
+      "icons": [
+        {
+          "src": "/static/images/tua-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

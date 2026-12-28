@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}{{ title or 'Page not found' }} · TUA{% endblock %}
+{% block content %}
+<section class="empty-page"><div class="empty-orbit"></div><h1>{{ title or 'This page wandered away' }}</h1><p>The link may have moved, or you may not have permission to view it.</p><a class="primary-button" href="{% if current_user.is_authenticated %}{{ url_for('main.home') }}{% else %}/{% endif %}">Go back</a></section>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "macros/discovery_nav.html" import discovery_navigation %}
+{% block title %}Discover · TUA{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">DISCOVER PEOPLE</span><h1>People you may click with</h1></div><div class="view-toggle"><button class="active">◉</button><button>▦</button></div></div>
+{{ discovery_navigation('discover') }}
+<section class="discover-shell">
+<div class="swipe-stage" id="swipe-stage">{% for person in people %}<article class="profile-card" data-person-id="{{ person.id }}" {% if not loop.first %}hidden{% endif %}><div class="profile-photo portrait portrait-{{ loop.index % 3 + 1 }}"><img class="discover-profile-picture" src="{{ person.avatar }}" alt="{{ person.name }} profile picture" fetchpriority="{% if loop.first %}high{% else %}auto{% endif %}" decoding="async"><div class="profile-gradient"></div><span class="profile-purpose">{{ person.purpose }}</span></div><div class="profile-info"><header><div><h2>{{ person.name }}{% if person.age %}, {{ person.age }}{% endif %}{% if person.is_verified %}<span class="verified">✓</span>{% endif %}</h2><p>⌖ {{ person.location or 'Location hidden' }}</p></div></header><p>{{ person.bio }}</p>{% if person.interests %}<div class="tag-list">{% for interest in person.interests.split(',')[:4] %}<span>{{ interest.strip() }}</span>{% endfor %}</div>{% endif %}</div></article>{% else %}<div class="empty-card"><span>✦</span><h2>You’re all caught up</h2><p>Try again later as new people join TUA.</p></div>{% endfor %}</div>
+<div class="swipe-actions"><button class="pass" data-discover-action="pass" title="Dislike" aria-label="Dislike">×</button><button class="super" data-discover-action="super" title="Super like" aria-label="Super like">✦</button><button class="like" data-discover-action="like" title="Like" aria-label="Like">♡</button></div>
+</section>
+{% endblock %}

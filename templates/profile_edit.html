@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% from "macros/forms.html" import password_toggle %}
+{% block title %}Edit profile · TUA{% endblock %}
+{% block content %}
+<div class="profile-edit-page">
+  <header class="profile-edit-heading">
+    <div>
+      <span class="eyebrow">YOUR SPACE</span>
+      <h1>Edit profile</h1>
+      <p>Update how you show up and what people see on your profile.</p>
+    </div>
+  </header>
+
+  <div class="profile-edit-layout">
+    <aside class="profile-edit-aside">
+      <section class="profile-preview-card" aria-label="Profile preview">
+        <div class="profile-preview-cover">
+          <img data-profile-cover-preview src="{{ current_user.cover }}" alt="" style="object-position: {{ current_user.cover_position_x }}% {{ current_user.cover_position_y }}%">
+        </div>
+        <img class="profile-preview-avatar" data-profile-avatar-preview src="{{ current_user.avatar }}" alt="" style="object-position: 50% 50%">
+        <div class="profile-preview-info">
+          <strong><span data-profile-name-preview>{{ current_user.name }}</span>{% if current_user.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</strong>
+          <small>@<span data-profile-username-preview>{{ username_value|default(current_user.username) }}</span></small>
+          <p data-profile-bio-preview>{{ current_user.bio or 'Your bio will appear here.' }}</p>
+        </div>
+        <div class="profile-preview-footer"><span>◉ {{ current_user.followers.count() }} followers</span><span>▧ {{ current_user.posts|length }} posts</span></div>
+      </section>
+      <div class="profile-edit-tip"><span aria-hidden="true">✦</span><p>Your profile is your introduction. A clear photo and a few personal details help people connect.</p></div>
+    </aside>
+
+    <form method="post" enctype="multipart/form-data" class="settings-card settings-form profile-edit-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <section class="profile-edit-section">
+        <div class="profile-edit-section-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h2>Profile photos</h2></div><p>Use JPG, PNG, or WebP. Max 25 MB per image.</p></div>
+        <div class="profile-image-edit-grid">
+          <div class="profile-image-edit-card avatar-edit-card">
+            <img id="avatar-upload-preview" src="{{ current_user.avatar }}" alt="Current profile picture">
+            <div><strong>Profile picture</strong><small>Square crop · shown next to your posts</small></div>
+            <label class="profile-upload-button" for="avatar-upload-input">Choose photo</label>
+            <input id="avatar-upload-input" class="visually-hidden" type="file" name="avatar" accept="image/jpeg,image/png,image/webp">
+          </div>
+          <div class="profile-image-edit-card cover-edit-card">
+            <div class="cover-crop-preview image-crop-preview" data-cover-crop-preview tabindex="0" role="group" aria-label="Background photo crop preview" aria-describedby="cover-crop-help">
+              <img id="cover-upload-preview" data-image-crop-image src="{{ current_user.cover }}" alt="">
+              <span id="cover-crop-help">Drag to reposition, or use the arrow keys.</span>
+            </div>
+            <div><strong>Background photo</strong><small>Drag the photo to choose which area appears on your profile.</small></div>
+            <label class="profile-upload-button" for="cover-upload-input">Choose photo</label>
+            <input id="cover-upload-input" class="visually-hidden" type="file" name="cover" accept="image/jpeg,image/png,image/webp">
+            <input type="hidden" name="cover_position_x" value="{{ current_user.cover_position_x }}" data-cover-position-x>
+            <input type="hidden" name="cover_position_y" value="{{ current_user.cover_position_y }}" data-cover-position-y>
+          </div>
+        </div>
+      </section>
+
+      <section class="profile-edit-section">
+        <div class="profile-edit-section-heading"><div><span class="eyebrow">THE BASICS</span><h2>About you</h2></div></div>
+        <div class="form-grid">
+          <label>Display name<input name="name" value="{{ current_user.name }}" maxlength="120" autocomplete="name" data-profile-name-input></label>
+          <label>Username<input name="username" value="{{ username_value|default(current_user.username) }}" maxlength="80" autocomplete="username" required data-profile-username-input></label>
+        </div>
+        <label>Location<input name="location" value="{{ current_user.location }}" maxlength="160" placeholder="City or region" autocomplete="address-level2"></label>
+        <label>Biography<textarea name="bio" maxlength="1000" placeholder="A little about you…" data-profile-bio-input>{{ current_user.bio }}</textarea></label>
+        <div class="form-grid">
+          <label>Occupation<input name="occupation" value="{{ current_user.occupation }}" maxlength="120" placeholder="What do you do?"></label>
+          <label>Interests<input name="interests" value="{{ current_user.interests }}" maxlength="255" placeholder="Photography, music, hiking"></label>
+        </div>
+        <label>What brings you to TUA?
+          <select name="purpose">
+            <option>{{ current_user.purpose }}</option>
+            <option>Dating and romantic relationships</option>
+            <option>Making new friends</option>
+            <option>Professional networking</option>
+            <option>Finding people with similar interests</option>
+            <option>Discovering activities and events</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="profile-edit-section profile-preferences">
+        <div class="profile-edit-section-heading"><div><span class="eyebrow">YOUR CHOICES</span><h2>Discovery & privacy</h2></div></div>
+        <label class="profile-preference-row">
+          <span class="profile-preference-icon" aria-hidden="true">◉</span>
+          <span><strong>Discoverable profile</strong><small>Allow people to find you in Discover.</small></span>
+          <input type="checkbox" name="discoverable" {% if current_user.discoverable %}checked{% endif %}>
+        </label>
+        <label class="profile-preference-row">
+          <span class="profile-preference-icon" aria-hidden="true">♧</span>
+          <span><strong>Hide follower and following lists</strong><small>Your connection counts will remain visible on your profile.</small></span>
+          <input type="checkbox" name="hide_follow_lists" {% if current_user.hide_follow_lists %}checked{% endif %}>
+        </label>
+      </section>
+
+      <footer class="profile-edit-actions">
+        <a class="secondary-button" href="{{ url_for('main.user_profile', username=current_user.username) }}">Cancel</a>
+        <button class="primary-button" type="submit">Save changes</button>
+      </footer>
+    </form>
+  </div>
+  <section class="device-notifications-card settings-card" data-push-settings aria-labelledby="device-notifications-title">
+    <div class="profile-edit-section-heading">
+      <div><span class="eyebrow">THIS DEVICE</span><h2 id="device-notifications-title">Push notifications</h2></div>
+      <p>Get device alerts for direct and group messages, new posts, likes, comments, and matches.</p>
+    </div>
+    <div class="device-notifications-controls">
+      <p data-push-status role="status" aria-live="polite">Checking notification support…</p>
+      <div>
+        <button class="primary-button" type="button" data-enable-push>Enable notifications</button>
+        <button class="secondary-button" type="button" data-disable-push hidden>Turn off on this device</button>
+      </div>
+    </div>
+  </section>
+  <section class="account-management-card" aria-labelledby="account-management-title">
+    <div class="profile-edit-section-heading">
+      <div><span class="eyebrow">ACCOUNT</span><h2 id="account-management-title">Account management</h2></div>
+      <p>Deactivate temporarily or permanently delete your account and authored content.</p>
+    </div>
+    <div class="account-management-options">
+      <form action="{{ url_for('auth.change_password') }}" method="post" data-change-password>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><strong>Change password</strong><p>Set a new password for your account. Your current password is required.</p></div>
+        <div class="password-form-field"><label for="change-password-current">Current password</label><span class="password-field"><input id="change-password-current" type="password" name="current_password" autocomplete="current-password" required>{{ password_toggle("change-password-current") }}</span></div>
+        <div class="password-form-field"><label for="change-password-new">New password</label><span class="password-field"><input id="change-password-new" type="password" name="new_password" autocomplete="new-password" minlength="8" required>{{ password_toggle("change-password-new") }}</span></div>
+        <div class="password-form-field"><label for="change-password-confirm">Confirm new password</label><span class="password-field"><input id="change-password-confirm" type="password" name="confirm_password" autocomplete="new-password" minlength="8" required>{{ password_toggle("change-password-confirm") }}</span></div>
+        <button class="primary-button" type="submit">Change password</button>
+      </form>
+      <form action="{{ url_for('auth.deactivate_account') }}" method="post" data-confirm-account-deactivate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><strong>Deactivate account</strong><p>Your profile and content will be hidden. Log in again to reactivate and restore them.</p></div>
+        <div class="password-form-field"><label for="deactivate-password">Current password</label><span class="password-field"><input id="deactivate-password" type="password" name="password" autocomplete="current-password" required>{{ password_toggle("deactivate-password") }}</span></div>
+        <button class="secondary-button" type="submit">Deactivate</button>
+      </form>
+      <form action="{{ url_for('auth.delete_account') }}" method="post" data-confirm-account-delete>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><strong>Permanently delete account</strong><p>Your profile, posts, comments, events, likes, and messages you sent will be permanently removed. Other people's content and messages will remain. This cannot be undone.</p></div>
+        <div class="password-form-field"><label for="delete-password">Current password</label><span class="password-field"><input id="delete-password" type="password" name="password" autocomplete="current-password" required>{{ password_toggle("delete-password") }}</span></div>
+        <button class="danger-button" type="submit">Delete account permanently</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

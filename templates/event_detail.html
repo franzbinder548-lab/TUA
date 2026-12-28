@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ event.title }} · TUA{% endblock %}
+{% block content %}
+<div class="event-detail-page">
+  <a class="event-back-link" href="{{ url_for('main.events') }}">← All events</a>
+  <section class="event-detail-hero">
+    <div class="event-detail-cover"><img src="{{ event.cover or url_for('static', filename='images/event.svg') }}" alt="Cover for {{ event.title }}"><span class="event-category">{{ event.category }}</span></div>
+    <div class="event-detail-heading">
+      <div class="event-detail-copy">
+        <p class="event-card-time">{{ event.starts_at.strftime('%A, %B %d · %H:%M') }}</p>
+        <h1>{{ event.title }}</h1>
+        <p class="event-card-location"><span aria-hidden="true">⌖</span>{{ event.location or 'Online event' }}</p>
+      </div>
+      <div class="attendance-actions" data-event-id="{{ event.id }}">
+        {% if event.organiser_id == current_user.id %}
+          <button class="secondary-button" type="button" data-open-modal="edit-event-modal">Edit event</button>
+        {% elif attendance and attendance.status in ('approved', 'attending') %}
+          <button class="primary-button" type="button" disabled>You’re attending</button>
+        {% elif attendance and attendance.status == 'pending' %}
+          <button class="primary-button" type="button" disabled>Request pending</button>
+        {% else %}
+          <button class="primary-button" type="button" data-event-status="attending">Request to attend</button>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="event-detail-layout">
+    <div class="event-detail-main">
+      <section class="event-info-card">
+        <span class="eyebrow">THE DETAILS</span>
+        <h2>About this event</h2>
+        <p class="event-description">{{ event.description or 'More information will be shared by the organiser.' }}</p>
+      </section>
+      {% if event.organiser_id == current_user.id %}
+        <section class="event-info-card event-requests-card">
+          <div class="event-section-heading"><div><span class="eyebrow">YOUR EVENT</span><h2>Attendance requests</h2></div><span class="event-count">{{ pending_attendances|length }}</span></div>
+          <div class="event-attendee-list">
+            {% for item in pending_attendances %}
+              <div class="event-attendee-row" data-attendance-request>
+                <a class="event-attendee-person" href="{{ url_for('main.user_profile', username=item.user.username) }}"><img src="{{ item.user.avatar }}" alt=""><span><strong>{{ item.user.name }}</strong><small>@{{ item.user.username }}</small></span></a>
+                <div class="event-request-actions"><button type="button" data-manage-attendance="approved" data-event-id="{{ event.id }}" data-user-id="{{ item.user_id }}">Approve</button><button type="button" data-manage-attendance="rejected" data-event-id="{{ event.id }}" data-user-id="{{ item.user_id }}">Decline</button></div>
+              </div>
+            {% endfor %}
+            <p class="event-list-empty" id="event-no-pending-requests" {% if pending_attendances %}hidden{% endif %}>No pending requests right now.</p>
+          </div>
+        </section>
+      {% endif %}
+    </div>
+
+    <aside class="event-detail-sidebar">
+      <section class="event-info-card">
+        <span class="eyebrow">HOSTED BY</span>
+        <a class="event-organiser" href="{{ url_for('main.user_profile', username=event.organiser.username) }}"><img src="{{ event.organiser.avatar }}" alt=""><span><strong>{{ event.organiser.name }}</strong><small>@{{ event.organiser.username }} · Organiser</small></span><b aria-hidden="true">→</b></a>
+      </section>
+      <section class="event-info-card">
+        <div class="event-section-heading"><div><span class="eyebrow">ATTENDEES</span><h2>People attending</h2></div><span class="event-count">{{ attendees|length }}</span></div>
+        {% if attendees %}
+          <div class="event-attendee-list">
+            {% for item in attendees %}
+              <a class="event-attendee-row event-attendee-link" href="{{ url_for('main.user_profile', username=item.user.username) }}"><span class="event-attendee-person"><img src="{{ item.user.avatar }}" alt=""><span><strong>{{ item.user.name }}</strong><small>@{{ item.user.username }}</small></span></span><span class="event-attendee-arrow" aria-hidden="true">→</span></a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="event-list-empty">No one has been approved yet. Be the first to request a place.</p>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+</div>
+{% if event.organiser_id == current_user.id %}
+  <div class="modal-backdrop" data-modal="edit-event-modal" hidden>
+    <section class="modal-card event-create-modal" role="dialog" aria-modal="true" aria-labelledby="edit-event-title">
+      <header><strong id="edit-event-title">Edit event</strong><button type="button" data-close-modal aria-label="Close event editor">×</button></header>
+      <form id="edit-event-form" class="stack-form" enctype="multipart/form-data" data-event-id="{{ event.id }}">
+        <label class="event-photo-picker" for="edit-event-cover"><span>▧</span><strong>Change event photo</strong><small>Optional · JPG, PNG or WebP</small><input id="edit-event-cover" type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+        <img class="event-cover-preview" id="edit-event-cover-preview" src="{{ event.cover or url_for('static', filename='images/event.svg') }}" data-original="{{ event.cover or url_for('static', filename='images/event.svg') }}" alt="Current event photo">
+        <label class="check-row event-remove-photo"><input type="checkbox" name="remove_image"><span>Remove event photo</span></label>
+        <input name="title" value="{{ event.title }}" maxlength="180" placeholder="Event title" required>
+        <input type="datetime-local" name="starts_at" value="{{ event.starts_at.strftime('%Y-%m-%dT%H:%M') }}" required>
+        <input name="location" value="{{ event.location }}" maxlength="160" placeholder="Location">
+        <input name="category" value="{{ event.category }}" maxlength="80" placeholder="Category">
+        <label class="event-field-label">Capacity<input type="number" name="capacity" min="1" max="100000" value="{{ event.capacity }}" required></label>
+        <label class="check-row event-online-check"><input type="checkbox" name="is_online" {% if event.is_online %}checked{% endif %}><span>Online event</span></label>
+        <textarea name="description" placeholder="Description">{{ event.description }}</textarea>
+        <div class="post-upload-error" id="edit-event-form-error" role="alert" hidden></div>
+        <button class="primary-button" type="submit">Save event</button>
+      </form>
+    </section>
+  </div>
+{% endif %}
+{% endblock %}

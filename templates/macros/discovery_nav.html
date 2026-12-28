@@ -1,0 +1,16 @@
+{% macro discovery_navigation(active) -%}
+<nav class="discovery-subnav" aria-label="Discover and connections">
+  <a href="{{ url_for('main.discover') }}" class="{% if active == 'discover' %}active{% endif %}" {% if active == 'discover' %}aria-current="page"{% endif %}>
+    <span aria-hidden="true">⌕</span><span>Discover</span>
+  </a>
+  <a href="{{ url_for('main.matches') }}" class="{% if active == 'matches' %}active{% endif %}" {% if active == 'matches' %}aria-current="page"{% endif %}>
+    <span aria-hidden="true">✦</span><span>Matches</span>
+  </a>
+  <a href="{{ url_for('main.people_you_like') }}" class="{% if active == 'sent' %}active{% endif %}" {% if active == 'sent' %}aria-current="page"{% endif %}>
+    <span aria-hidden="true">♡</span><span>You like</span>
+  </a>
+  <a href="{{ url_for('main.people_who_like_you') }}" class="{% if active == 'received' %}active{% endif %}" {% if active == 'received' %}aria-current="page"{% endif %}>
+    <span aria-hidden="true">♥</span><span>Like you</span>
+  </a>
+</nav>
+{%- endmacro %}

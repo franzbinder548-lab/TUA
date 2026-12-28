@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}{{ user.name }} · TUA{% endblock %}
+{% block content %}
+{% set photo_posts = user.posts|selectattr('image')|list %}
+<section class="profile-page">
+  <div class="profile-cover">
+    {% if user.cover and user.cover != '/static/images/cover.svg' %}<img class="profile-cover-image" src="{{ user.cover }}" alt="Profile background photo" style="object-position: {{ user.cover_position_x }}% {{ user.cover_position_y }}%" fetchpriority="high" decoding="async">{% endif %}
+    <div class="cover-pattern"></div>
+  </div>
+  <header class="profile-header">
+    <div class="profile-avatar portrait portrait-{{ user.id % 3 + 1 }}"><img class="profile-avatar-image" data-view-picture tabindex="0" role="button" aria-label="View {{ user.name }} profile picture" src="{{ user.avatar }}" alt="{{ user.name }} profile picture"></div>
+    <div class="profile-identity">
+      <h1>{{ user.name }}{% if user.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</h1>
+      <p class="profile-username">@{{ user.username }}</p>
+      <p class="profile-location">⌖ {{ user.location or 'Location hidden' }}</p>
+    </div>
+    <div class="profile-header-actions">
+      {% if user.id == current_user.id %}
+        <a class="secondary-button" href="{{ url_for('main.profile_edit') }}">Edit profile</a>
+        <details class="profile-menu">
+          <summary aria-label="Profile menu" title="Profile menu">•••</summary>
+          <div class="profile-menu-panel">
+            <a href="{{ url_for('main.events') }}">Events</a>
+            <a href="{{ url_for('main.matches') }}">Matches</a>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit">Log out</button>
+            </form>
+          </div>
+        </details>
+      {% else %}
+        <button class="{{ 'secondary-button' if is_following else 'primary-button' }}" type="button" data-follow-user="{{ user.id }}" aria-pressed="{{ 'true' if is_following else 'false' }}">{{ 'Following' if is_following else 'Follow' }}</button>
+        <button class="primary-button" type="button" data-start-chat="{{ user.id }}">Message</button>
+      {% endif %}
+      <button class="theme-toggle profile-theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode"><span aria-hidden="true">☾</span></button>
+    </div>
+  </header>
+  <section class="profile-social-stats" aria-label="Profile connections">
+    {% if show_follow_lists %}
+      <details class="profile-social-stat">
+        <summary><strong data-profile-follower-count>{{ followers_count }}</strong><span>followers</span></summary>
+        <div class="profile-follow-list">
+          {% for person in followers_list %}
+            <a href="{{ url_for('main.user_profile', username=person.username) }}"><img src="{{ person.avatar }}" alt=""><span>{{ person.name }}<small>@{{ person.username }}</small></span></a>
+          {% else %}<p>No followers yet.</p>{% endfor %}
+        </div>
+      </details>
+      <details class="profile-social-stat">
+        <summary><strong>{{ following_count }}</strong><span>following</span></summary>
+        <div class="profile-follow-list">
+          {% for person in following_list %}
+            <a href="{{ url_for('main.user_profile', username=person.username) }}"><img src="{{ person.avatar }}" alt=""><span>{{ person.name }}<small>@{{ person.username }}</small></span></a>
+          {% else %}<p>Not following anyone yet.</p>{% endfor %}
+        </div>
+      </details>
+    {% else %}
+      <div class="profile-social-stat profile-social-stat-private" aria-label="Follower and following lists are private">
+        <strong data-profile-follower-count>{{ followers_count }}</strong><span>followers</span>
+      </div>
+      <div class="profile-social-stat profile-social-stat-private" aria-label="Follower and following lists are private">
+        <strong>{{ following_count }}</strong><span>following</span>
+      </div>
+    {% endif %}
+    <div class="profile-social-stat profile-photo-stat">
+      <strong>{{ photo_posts|length }}</strong><span>photos</span>
+    </div>
+  </section>
+  <div class="profile-content-layout">
+    <section class="profile-about-card">
+      <header class="profile-section-heading">
+        <div><span class="profile-eyebrow">GET TO KNOW</span><h2>About</h2></div>
+        <span class="profile-section-icon" aria-hidden="true">✦</span>
+      </header>
+      <p class="profile-bio">{{ user.bio or 'This person has not added a biography yet.' }}</p>
+      <div class="profile-facts">
+        {% if user.occupation %}<div><span aria-hidden="true">◫</span><span><small>Occupation</small><strong>{{ user.occupation }}</strong></span></div>{% endif %}
+        <div><span aria-hidden="true">◇</span><span><small>Here for</small><strong>{{ user.purpose }}</strong></span></div>
+        {% if user.id == current_user.id %}<div class="profile-private-email"><span aria-hidden="true">✉</span><span><small>Email · only you can see this</small><strong>{{ user.email }}</strong></span></div>{% endif %}
+      </div>
+      <section class="profile-interest-section">
+        <h3>Interests</h3>
+        {% if user.interests %}<div class="tag-list">{% for interest in user.interests.split(',') %}<span>{{ interest.strip() }}</span>{% endfor %}{% else %}<p class="profile-empty-interests">No interests added yet.</p>{% endif %}
+      </section>
+    </section>
+    <section class="profile-gallery-section">
+      <header class="profile-section-heading">
+        <div><span class="profile-eyebrow">THEIR MOMENTS</span><h2>Photos</h2></div>
+        <span class="profile-gallery-count" data-profile-photo-count>{{ photo_posts|length }} posts</span>
+      </header>
+      <div class="profile-post-grid">
+        {% for post in photo_posts|sort(attribute='created_at', reverse=true) %}
+          <button class="profile-post-tile" id="post-{{ post.id }}" type="button" aria-haspopup="dialog" aria-label="View photo post by {{ user.name }}: {{ post.text or 'Photo post' }}"
+            data-profile-post
+            data-post-id="{{ post.id }}"
+            data-image="{{ post.image }}"
+            data-caption="{{ post.text }}"
+            data-author="{{ user.name }}"
+            data-username="{{ user.username }}"
+            data-avatar="{{ user.avatar }}"
+            data-location="{{ post.location or '' }}"
+            data-can-manage="{{ 'true' if user.id == current_user.id else 'false' }}"
+            data-verified="{{ 'true' if user.is_verified else 'false' }}"
+            data-created="{{ post.created_at.strftime('%b %d, %Y') }}"
+            data-likes="{{ post.active_likes_count }}"
+            data-comments="{{ post.active_comments_count }}"
+            data-liked="{{ 'true' if current_user in post.likes else 'false' }}">
+            <img src="{{ post.image }}" alt="{{ post.text or 'Photo post' }}" loading="lazy" decoding="async">
+            <span class="profile-tile-overlay" aria-hidden="true">↗ View post</span>
+          </button>
+        {% else %}
+          <div class="profile-gallery-empty">
+            <span aria-hidden="true">▧</span>
+            <strong>No photos yet</strong>
+            <p>{% if user.id == current_user.id %}Share a photo to start your gallery.{% else %}This profile has not shared any photos yet.{% endif %}</p>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</section>
+
+{% endblock %}

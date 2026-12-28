@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "macros/brand.html" import brand_link %}
+{% block title %}TUA — Find your people{% endblock %}
+{% block content %}
+<section class="landing"><nav class="landing-nav">{{ brand_link(url_for('main.landing'), "brand", "tua-landing-logo") }}<div><button class="pwa-install-button" type="button" data-pwa-install hidden>Install TUA</button><a href="{{ url_for('auth.login') }}">Sign in</a><a class="primary-button" href="{{ url_for('auth.register') }}">Join TUA</a></div></nav>
+<div class="hero"><div class="hero-copy"><span class="eyebrow">A SOCIAL SPACE WITH MORE POSSIBILITIES</span><h1>Find your people.<br><em>Share your world.</em></h1><p>Meet interesting people, share what you love, and turn shared interests into real plans.</p><div class="hero-actions"><a class="primary-button large" href="{{ url_for('auth.register') }}">Create an account</a><a class="text-button" href="{{ url_for('auth.login') }}">I already belong <span>→</span></a></div></div>
+<div class="hero-art"><div class="glow"></div><div class="portrait-card card-one"><div class="portrait portrait-a"></div><div><strong>Maya Chen</strong><small>Lisbon · Photographer</small></div></div><div class="portrait-card card-two"><div class="portrait portrait-b"></div><div><strong>Alex Rivera</strong><small>Lisbon · Event host</small></div></div><div class="match-chip">♡ It’s a match</div></div></div></section>
+{% endblock %}
