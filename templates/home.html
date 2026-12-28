@@ -29,7 +29,7 @@
     data-caption="{{ post.text }}" data-location="{{ post.location or '' }}">
     <header>
       <a href="{{ url_for('main.user_profile', username=post.author.username) }}"><img src="{{ post.author.avatar }}" alt=""></a>
-      <div><strong>{{ post.author.name }}</strong>{% if post.author.is_verified %}<span class="verified">✓</span>{% endif %}<small>@{{ post.author.username }} · {{ post.created_at.strftime('%b %d') }}</small></div>
+      <div><strong>{{ post.author.name }}{% if post.author.is_verified %}<span class="verified">✓</span>{% endif %}</strong><small>@{{ post.author.username }} · {{ post.created_at.strftime('%b %d') }}</small></div>
     </header>
     {% if post.image %}<img class="post-image" src="{{ post.image }}" alt="Photo posted by {{ post.author.name }}" loading="lazy" decoding="async">{% endif %}
     {% if post.text %}<p class="post-caption">{{ post.text }}</p>{% endif %}
