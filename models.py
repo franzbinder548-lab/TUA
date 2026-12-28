@@ -182,6 +182,7 @@ class ConversationParticipant(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     is_archived = db.Column(db.Boolean, nullable=False, default=False)
     is_deleted = db.Column(db.Boolean, nullable=False, default=False)
+    last_read_at = db.Column(db.DateTime)
     conversation = db.relationship("Conversation", backref="participants")
     user = db.relationship("User")
 

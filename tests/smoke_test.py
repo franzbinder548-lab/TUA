@@ -527,10 +527,17 @@ def run_workflow():
         ).order_by(Notification.id.desc()).first()
         assert notification.text == "New message from First Test User"
         assert notification.link == f"/messages/{conversation_id}"
+    unread_messages_page = second_client.get("/messages").get_data(as_text=True)
+    assert 'class="conversation-row unread"' in unread_messages_page
+    assert 'class="nav-badge message-nav-badge" aria-label="1 unread messages">1</b>' in unread_messages_page
+    assert '<span class="conversation-unread-count" aria-label="1 unread messages">1</span>' in unread_messages_page
     conversation_page = second_client.get(f"/messages/{conversation_id}")
     assert conversation_page.status_code == 200
     assert message_image in conversation_page.get_data(as_text=True)
     assert 'class="home-feed-brand"' not in conversation_page.get_data(as_text=True)
+    read_messages_page = second_client.get("/messages").get_data(as_text=True)
+    assert 'class="conversation-row unread"' not in read_messages_page
+    assert "conversation-unread-count" not in read_messages_page
     message_id = response.json["id"]
     edited = client.patch(f"/api/messages/{message_id}", json={"text": "Edited photo message"})
     assert edited.status_code == 200 and edited.json["text"] == "Edited photo message"

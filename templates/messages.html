@@ -14,9 +14,10 @@
         {% set other = (conversation.participants|rejectattr('user_id','equalto',current_user.id)|first) %}
         {% set latest_message = (conversation.messages|selectattr('sender.is_active')|selectattr('deleted_at', 'none')|rejectattr('id', 'in', hidden_message_ids)|list|last) %}
         {% set conversation_state = conversation_states.get(conversation.id) %}
+        {% set unread_count = unread_counts.get(conversation.id, 0) %}
         {% set display_name = (conversation.title or 'Group chat') if conversation.is_group else (other.user.name if other and other.user.is_active else ('Deactivated account' if other else 'Account unavailable')) %}
         <div class="conversation-row-item" data-conversation-name="{{ display_name }}">
-          <a class="conversation-row" href="{{ url_for('main.conversation', conversation_id=conversation.id) }}">
+          <a class="conversation-row{% if unread_count %} unread{% endif %}" href="{{ url_for('main.conversation', conversation_id=conversation.id) }}">
             {% if conversation.is_group and conversation.picture %}<img class="avatar-fallback group-avatar group-avatar-image" data-view-picture src="{{ conversation.picture }}" alt="{{ display_name }}">
             {% elif conversation.is_group %}<div class="avatar-fallback group-avatar">{{ (conversation.title or 'G')[0]|upper }}</div>
             {% elif other and other.user.is_active %}<img class="avatar-fallback" data-view-picture src="{{ other.user.avatar }}" alt="{{ other.user.name }} profile picture">
@@ -24,6 +25,7 @@
             {% else %}<div class="avatar-fallback" aria-label="Account unavailable">?</div>{% endif %}
             <div><strong>{{ display_name }}{% if not conversation.is_group and other and other.user.is_active and other.user.is_verified %}<span class="verified" aria-label="Verified account">✓</span>{% endif %}</strong><small>{% if not conversation.is_group and not other %}This account is no longer available{% elif latest_message %}{{ latest_message.text or ('📷 Photo' if latest_message.image else ('🎤 Voice message' if latest_message.audio else 'Message')) }}{% else %}Start the conversation{% endif %}</small></div>
             <time>{% if latest_message %}{{ latest_message.created_at.strftime('%H:%M') }}{% else %}New{% endif %}</time>
+            {% if unread_count %}<span class="conversation-unread-count" aria-label="{{ unread_count }} unread messages">{{ unread_count }}</span>{% endif %}
           </a>
           <details class="conversation-row-actions">
             <summary aria-label="Conversation options" title="Conversation options">⋯</summary>

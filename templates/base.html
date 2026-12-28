@@ -45,7 +45,7 @@
       <a href="{{ url_for('main.discover') }}" class="{% if request.endpoint == 'main.discover' %}active{% endif %}"><span class="nav-icon">◉</span><span>Discover</span></a>
       <a href="{{ url_for('main.matches') }}" class="{% if request.endpoint == 'main.matches' %}active{% endif %}"><span class="nav-icon">♡</span><span>Matches</span></a>
       <a href="{{ url_for('main.events') }}" class="{% if request.endpoint == 'main.events' %}active{% endif %}"><span class="nav-icon">◇</span><span>Events</span></a>
-      <a href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}"><span class="nav-icon">□</span><span>Messages</span></a>
+      <a href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}"><span class="nav-icon">□</span><span>Messages</span>{% if unread_messages %}<b class="nav-badge message-nav-badge" aria-label="{{ unread_messages }} unread messages">{{ unread_messages }}</b>{% endif %}</a>
       <a href="{{ url_for('main.notifications') }}" class="{% if request.endpoint == 'main.notifications' %}active{% endif %}"><span class="nav-icon">♢</span><span>Notifications</span>{% if unread_notifications %}<b class="nav-badge">{{ unread_notifications }}</b>{% endif %}</a>
     </nav>
     <div class="side-footer">
@@ -77,6 +77,7 @@
     <a href="{{ url_for('main.messages') }}" class="{% if request.endpoint in ['main.messages','main.conversation'] %}active{% endif %}">
       <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v9a2.5 2.5 0 0 1-2.5 2.5h-8L5 21v-2.5h0A2.5 2.5 0 0 1 2.5 16V7A2.5 2.5 0 0 1 5 4.5Z"/><path d="M7.5 9h9M7.5 13h6"/></svg>
       <small>Messages</small>
+      {% if unread_messages %}<b class="nav-badge message-nav-badge" aria-label="{{ unread_messages }} unread messages">{{ unread_messages }}</b>{% endif %}
     </a>
     <a href="{{ url_for('main.profile') }}" class="{% if request.endpoint in ['main.profile','main.user_profile','main.profile_edit'] %}active{% endif %}">
       <svg class="mobile-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>

@@ -329,6 +329,7 @@ body.modal-open{overflow:hidden}
   .mobile-nav-icon{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease,stroke-width .2s ease}
   .mobile-nav a.active .mobile-nav-icon{stroke-width:2.1}
   .mobile-nav small{max-width:100%;overflow:hidden;color:inherit;font-size:var(--type-caption);font-weight:700;line-height:1.15;text-overflow:ellipsis;white-space:nowrap}
+  .mobile-nav .message-nav-badge{position:absolute;top:2px;left:calc(50% + 6px);width:auto;min-width:18px;height:18px;margin:0;padding:0 5px;border-radius:10px}
   .mobile-nav button.mobile-nav-create{position:relative;display:flex;flex:0 0 50px;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:50px;height:52px;padding:0;border:0;background:none;color:var(--primary)}
   .mobile-nav-create .mobile-nav-icon{width:30px;height:30px;padding:6px;border-radius:10px;background:var(--primary);color:white;stroke-width:2.1}
   .mobile-nav button.mobile-nav-create:active .mobile-nav-icon{transform:scale(.9)}
@@ -785,6 +786,11 @@ img[data-view-picture]:focus-visible{outline:3px solid var(--primary);outline-of
 .conversation-row-item[hidden]{display:none}
 .conversation-row-item:has(.conversation-row.active){background:#efeffc}
 .conversation-row-item>.conversation-row{min-width:0;flex:1}
+.message-nav-badge{width:auto;min-width:18px;padding:0 5px;border-radius:10px}
+.conversation-row.unread{background:rgba(105,99,220,.08);box-shadow:inset 3px 0 var(--primary)}
+.conversation-row.unread strong{font-weight:800}
+.conversation-row.unread small{color:var(--text);font-weight:600}
+.conversation-unread-count{display:inline-flex;min-width:20px;height:20px;align-items:center;justify-content:center;padding:0 6px;border-radius:999px;background:var(--primary);color:#fff;font-size:var(--type-caption);font-weight:800;line-height:1}
 .conversation-row-item>.conversation-row:hover{background:transparent}
 .conversation-row-actions{position:relative;z-index:2;flex:none;margin-right:6px}
 .conversation-row-actions>summary{display:grid;width:32px;height:32px;place-items:center;border-radius:10px;color:var(--muted);font-size:21px;line-height:1;list-style:none;cursor:pointer;transition:background .16s ease,color .16s ease}

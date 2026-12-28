@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort
 from flask_login import login_required, current_user
-from sqlalchemy import or_
+from sqlalchemy import and_, func, or_
 from models import (User, Post, Comment, Event, EventAttendance,
                     DiscoveryAction, Match, Conversation, ConversationParticipant,
                     Message, MessageUserState, Notification, UserNote)
@@ -165,7 +165,47 @@ def messages():
         archived_count=len(archived_conversations),
         conversation_states=conversation_states,
         hidden_message_ids=hidden_message_ids,
+        unread_counts=get_unread_message_counts(
+            current_user.id,
+            [conversation.id for conversation in (archived_conversations if archived_view else inbox_conversations)],
+        ),
     )
+
+
+def get_unread_message_counts(user_id, conversation_ids=None):
+    query = (
+        db.session.query(Message.conversation_id, func.count(Message.id))
+        .join(
+            ConversationParticipant,
+            and_(
+                ConversationParticipant.conversation_id == Message.conversation_id,
+                ConversationParticipant.user_id == user_id,
+            ),
+        )
+        .join(User, User.id == Message.sender_id)
+        .outerjoin(
+            MessageUserState,
+            and_(
+                MessageUserState.message_id == Message.id,
+                MessageUserState.user_id == user_id,
+                MessageUserState.is_hidden.is_(True),
+            ),
+        )
+        .filter(
+            ConversationParticipant.is_deleted.is_(False),
+            Message.sender_id != user_id,
+            Message.deleted_at.is_(None),
+            User.is_active.is_(True),
+            MessageUserState.id.is_(None),
+            or_(
+                ConversationParticipant.last_read_at.is_(None),
+                Message.created_at > ConversationParticipant.last_read_at,
+            ),
+        )
+    )
+    if conversation_ids is not None:
+        query = query.filter(Message.conversation_id.in_(conversation_ids))
+    return dict(query.group_by(Message.conversation_id).all())
 
 
 def _conversation_folders(user_id):
@@ -191,8 +231,15 @@ def _conversation_folders(user_id):
 @login_required
 def conversation(conversation_id):
     conversation = db.session.get(Conversation, conversation_id)
-    if not conversation or not ConversationParticipant.query.filter_by(conversation_id=conversation_id, user_id=current_user.id).first():
+    participant = ConversationParticipant.query.filter_by(
+        conversation_id=conversation_id,
+        user_id=current_user.id,
+    ).first()
+    if not conversation or not participant:
         return render_template("404.html"), 404
+    if request.method == "GET":
+        participant.last_read_at = datetime.utcnow()
+        db.session.commit()
     if request.method == "POST":
         text = request.form.get("text", "").strip()
         upload = request.files.get("image")

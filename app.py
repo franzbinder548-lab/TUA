@@ -22,7 +22,7 @@ def create_app(config_class=Config):
     login_manager.login_message_category = "warning"
 
     from routes.auth import auth_bp
-    from routes.main import main_bp
+    from routes.main import get_unread_message_counts, main_bp
     from routes.api import api_bp
 
     csrf.exempt(api_bp)
@@ -34,10 +34,16 @@ def create_app(config_class=Config):
     @app.context_processor
     def inject_globals():
         unread = 0
+        unread_messages = 0
         if current_user.is_authenticated:
             from models import Notification
             unread = Notification.query.filter_by(user_id=current_user.id, is_read=False).count()
-        return {"now": datetime.utcnow(), "unread_notifications": unread}
+            unread_messages = sum(get_unread_message_counts(current_user.id).values())
+        return {
+            "now": datetime.utcnow(),
+            "unread_notifications": unread,
+            "unread_messages": unread_messages,
+        }
 
     with app.app_context():
         db.create_all()
