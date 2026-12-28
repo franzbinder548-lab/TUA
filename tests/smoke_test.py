@@ -776,6 +776,8 @@ def run_workflow():
 
     socket_first = socketio.test_client(app, flask_test_client=client)
     socket_second = socketio.test_client(app, flask_test_client=second_client)
+    assert socketio.server.eio.async_mode == "threading"
+    assert client.get("/home").status_code == 200
     socket_first.emit("join_conversation", {"conversation_id": conversation_id})
     socket_second.emit("join_conversation", {"conversation_id": conversation_id})
     socket_first.emit("typing", {"conversation_id": conversation_id, "typing": True})

@@ -20,13 +20,17 @@ Set environment variables from `.env.example` before deployment:
 
 - `SECRET_KEY`: a strong random value
 - `DATABASE_URL`: a PostgreSQL URL for production
+- `REDIS_URL`: a managed Redis URL for shared Flask-Limiter storage; the in-memory backend is only a local fallback
+- `SOCKETIO_MESSAGE_QUEUE`: set to the Redis URL only when running multiple Heroku web dynos/processes; leave unset for the single-process deployment
 - `UPLOAD_FOLDER`: writable media storage location
 - `RATELIMIT_ENABLED`: set to `true` to enforce limits
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`: configure Web Push for opt-in device notifications. The private key should be stored outside source control.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, and `SMTP_FROM`: configure secure password-reset email delivery.
 - `PUBLIC_BASE_URL`: the canonical app URL used in password reset links (for example, `https://tua.example.com`).
 
-The application includes SQLAlchemy models and Flask-Migrate support. Heroku runs pending migrations in the `release` phase before starting the new web release. For other hosts, run `python -m flask --app app db upgrade` against the production `DATABASE_URL` before starting the updated app. Use a persistent PostgreSQL database for production; SQLite files on Heroku dynos are ephemeral and are not shared across dynos. Add a Redis-backed limiter and session store for a multi-instance production deployment.
+The application includes SQLAlchemy models and Flask-Migrate support. Heroku runs pending migrations in the `release` phase before starting the new web release. Back up the production database before deploying any pending migration. For other hosts, run `python -m flask --app app db upgrade` against the production `DATABASE_URL` before starting the updated app. Use a persistent PostgreSQL database for production; SQLite files on Heroku dynos are ephemeral and are not shared across dynos. The Procfile runs a single Gunicorn `gthread` worker with 100 threads to support Flask-SocketIO's threading mode and long-lived WebSockets. Redis provides shared rate-limit state when `REDIS_URL` is configured; if Redis is unavailable, Flask-Limiter falls back to in-memory limits, which are per-process until Redis recovers. Configure `SOCKETIO_MESSAGE_QUEUE` only when scaling Socket.IO across multiple dynos/processes.
+
+The `.python-version` file targets Python 3.12; validate the pinned dependency set before moving the runtime to a newer Python release.
 
 ### Device push notifications
 

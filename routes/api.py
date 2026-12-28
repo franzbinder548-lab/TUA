@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from time import perf_counter
 from flask import Blueprint, current_app, jsonify, request
 from flask_login import login_required, current_user
 from sqlalchemy import or_
@@ -613,9 +614,13 @@ def manage_attendance(event_id, user_id):
 @api_bp.post("/messages/<int:conversation_id>")
 @login_required
 def send_message(conversation_id):
+    request_started = perf_counter()
+    membership_started = request_started
     participant = ConversationParticipant.query.filter_by(conversation_id=conversation_id, user_id=current_user.id).first()
+    membership_ms = (perf_counter() - membership_started) * 1000
     if not participant:
         return jsonify({"error": "Forbidden"}), 403
+    input_started = perf_counter()
     data = request.get_json(silent=True) or request.form
     text = (data.get("text") or "").strip()
     upload = request.files.get("image")
@@ -626,8 +631,10 @@ def send_message(conversation_id):
         audio_upload = None
     if not text and not upload and not audio_upload:
         return jsonify({"error": "Write a message, attach a photo, or record a voice message."}), 400
+    input_ms = (perf_counter() - input_started) * 1000
     image_url = None
     audio_url = None
+    media_started = perf_counter()
     try:
         if upload:
             image_url = save_image(upload, "messages")
@@ -640,9 +647,13 @@ def send_message(conversation_id):
         delete_uploaded_image(image_url)
         delete_uploaded_audio(audio_url)
         raise
+    media_ms = (perf_counter() - media_started) * 1000
     message = Message(conversation_id=conversation_id, sender_id=current_user.id, text=text, image=image_url, audio=audio_url)
     db.session.add(message)
+    notifications_started = perf_counter()
     notifications = create_message_notifications(message)
+    notifications_ms = (perf_counter() - notifications_started) * 1000
+    commit_started = perf_counter()
     try:
         db.session.commit()
     except SQLAlchemyError:
@@ -650,7 +661,11 @@ def send_message(conversation_id):
         delete_uploaded_image(image_url)
         delete_uploaded_audio(audio_url)
         raise
+    commit_ms = (perf_counter() - commit_started) * 1000
+    push_queue_started = perf_counter()
     queue_notifications(notifications)
+    push_queue_ms = (perf_counter() - push_queue_started) * 1000
+    socket_emit_started = perf_counter()
     socketio.emit("new_message", {
         "conversation_id": conversation_id,
         "id": message.id,
@@ -664,6 +679,21 @@ def send_message(conversation_id):
         "created_at": message.created_at.strftime("%H:%M"),
         "created_at_iso": message.created_at.isoformat() + "Z",
     }, to=f"conversation_{conversation_id}")
+    socket_emit_ms = (perf_counter() - socket_emit_started) * 1000
+    current_app.logger.info(
+        "message_send_timing conversation_id=%s membership_ms=%.2f input_ms=%.2f "
+        "media_ms=%.2f notifications_ms=%.2f commit_ms=%.2f "
+        "push_queue_ms=%.2f socket_emit_ms=%.2f total_ms=%.2f",
+        conversation_id,
+        membership_ms,
+        input_ms,
+        media_ms,
+        notifications_ms,
+        commit_ms,
+        push_queue_ms,
+        socket_emit_ms,
+        (perf_counter() - request_started) * 1000,
+    )
     return jsonify({
         "id": message.id,
         "conversation_id": conversation_id,

@@ -16,7 +16,10 @@ def create_app(config_class=Config):
     migrate.init_app(app, db)
     login_manager.init_app(app)
     limiter.init_app(app)
-    socketio.init_app(app)
+    socketio.init_app(
+        app,
+        message_queue=app.config.get("SOCKETIO_MESSAGE_QUEUE"),
+    )
     csrf.init_app(app)
     login_manager.login_view = "auth.login"
     login_manager.login_message_category = "warning"

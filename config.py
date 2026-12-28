@@ -5,6 +5,10 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "development-only-change-me")
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///social.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    REDIS_URL = os.environ.get("REDIS_URL", "")
+    SOCKETIO_MESSAGE_QUEUE = os.environ.get("SOCKETIO_MESSAGE_QUEUE") or None
+    RATELIMIT_STORAGE_URI = REDIS_URL or "memory://"
+    RATELIMIT_IN_MEMORY_FALLBACK_ENABLED = True
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "static/uploads")
     MAX_IMAGE_SIZE_BYTES = 25 * 1024 * 1024
     MAX_AUDIO_SIZE_BYTES = 25 * 1024 * 1024

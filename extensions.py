@@ -10,6 +10,6 @@ db = SQLAlchemy()
 migrate = Migrate()
 login_manager = LoginManager()
 limiter = Limiter(key_func=get_remote_address, default_limits=["200 per hour"])
-socketio = SocketIO(cors_allowed_origins="*", async_mode="threading")
+socketio = SocketIO(async_mode="threading")
 csrf = CSRFProtect()
 
