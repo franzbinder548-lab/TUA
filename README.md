@@ -26,7 +26,7 @@ Set environment variables from `.env.example` before deployment:
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, and `SMTP_FROM`: configure secure password-reset email delivery.
 - `PUBLIC_BASE_URL`: the canonical app URL used in password reset links (for example, `https://tua.example.com`).
 
-The application includes SQLAlchemy models and Flask-Migrate support. Add a Redis-backed limiter and session store for a multi-instance production deployment.
+The application includes SQLAlchemy models and Flask-Migrate support. Heroku runs pending migrations in the `release` phase before starting the new web release. For other hosts, run `python -m flask --app app db upgrade` against the production `DATABASE_URL` before starting the updated app. Use a persistent PostgreSQL database for production; SQLite files on Heroku dynos are ephemeral and are not shared across dynos. Add a Redis-backed limiter and session store for a multi-instance production deployment.
 
 ### Device push notifications
 
@@ -40,6 +40,6 @@ Forgot-password requests use an email link that expires after one hour and becom
 
 The implementation provides working email-or-username login and logout, email-verified password resets and signed-in password changes, profiles with background photos and follower/following counts plus optional private lists, reversible account deactivation that hides retained content until next login, permanent account deletion of authored content, 24-hour notes, photo posts with likes and threaded comments from the feed and profile, event photo uploads and organiser editing, attendance requests with organiser approval and attendee profiles, profile-photo discovery with like/dislike actions, direct and searchable group messages with photo uploads and creator-managed photos and membership, in-app notifications and opt-in device push alerts, an admin overview, installable TUA PWA assets with offline shell support, responsive themes, and CSRF protection. Explore remains available for discovering people, events, and photos.
 
-Run `python -m flask --app app db upgrade` after updating an existing installation so its database includes new schema changes. The latest migration adds device push subscriptions. The Communities removal migration drops its tables and stored data; export any community data you need before upgrading.
+Run `python -m flask --app app db upgrade` after updating an existing installation so its database includes new schema changes. The latest migration adds per-participant message read state. The Communities removal migration drops its tables and stored data; export any community data you need before upgrading.
 
 End-to-end private messaging encryption is represented as infrastructure work and is not implemented or claimed as independently verified. Third-party media storage and push providers require environment-specific credentials.
