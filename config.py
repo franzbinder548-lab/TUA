@@ -5,6 +5,7 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "development-only-change-me")
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///social.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "iannmutua@gmail.com").strip().lower()
     REDIS_URL = os.environ.get("REDIS_URL", "")
     SOCKETIO_MESSAGE_QUEUE = os.environ.get("SOCKETIO_MESSAGE_QUEUE") or None
     RATELIMIT_STORAGE_URI = REDIS_URL or "memory://"

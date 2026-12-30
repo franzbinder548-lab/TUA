@@ -974,8 +974,69 @@ def run_workflow():
     duplicate_username_response = client.post("/profile/edit", data={"username": "third-test-user"})
     assert duplicate_username_response.status_code == 400
     assert b"That username is already in use." in duplicate_username_response.data
+    original_admin_email = app.config["ADMIN_EMAIL"]
+    app.config["ADMIN_EMAIL"] = "first@example.test"
+    promotion = app.test_cli_runner().invoke(args=["promote-admin"])
+    assert promotion.exit_code == 0, promotion.output
+    app.config["ADMIN_EMAIL"] = original_admin_email
     with app.app_context():
-        assert User.query.filter_by(id=first_user_id).one().username == "new-first-user"
+        first_user = User.query.filter_by(id=first_user_id).one()
+        assert first_user.username == "new-first-user" and first_user.is_admin
+    assert third_client.get("/qgty").status_code == 403
+    assert client.get("/admin").status_code == 404
+    admin_response = client.get("/qgty")
+    assert admin_response.status_code == 200
+    admin_page = admin_response.get_data(as_text=True)
+    assert "Registered users" in admin_page
+    assert "first@example.test" in admin_page
+    assert "posts" in admin_page and "comments" in admin_page
+    with app.app_context():
+        third_user = db.session.get(User, third_user_id)
+        third_username = third_user.username
+    assert third_client.post(f"/qgty/users/{third_user_id}", data={
+        "action": "deactivate",
+    }).status_code == 403
+    assert client.post(f"/qgty/users/{third_user_id}", data={
+        "action": "deactivate",
+    }).status_code == 302
+    with app.app_context():
+        third_user = db.session.get(User, third_user_id)
+        assert not third_user.is_active and third_user.is_suspended
+    with third_client.session_transaction() as browser_session:
+        browser_session.clear()
+    suspended_login = third_client.post("/login", data={
+        "identifier": "third-test-user",
+        "password": "test-password-123",
+    })
+    assert suspended_login.status_code == 403
+    assert b"suspended" in suspended_login.data
+    assert client.post(f"/qgty/users/{third_user_id}", data={
+        "action": "reactivate",
+    }).status_code == 302
+    assert third_client.post("/login", data={
+        "identifier": "third-test-user",
+        "password": "test-password-123",
+    }).status_code == 302
+    assert client.post(f"/qgty/users/{third_user_id}", data={
+        "action": "verify",
+    }).status_code == 302
+    with app.app_context():
+        assert db.session.get(User, third_user_id).is_verified
+    assert client.post(f"/qgty/users/{third_user_id}", data={
+        "action": "unverify",
+    }).status_code == 302
+    assert client.post(f"/qgty/users/{third_user_id}", data={
+        "action": "delete",
+        "confirmation": "not-the-username",
+    }).status_code == 302
+    with app.app_context():
+        assert db.session.get(User, third_user_id) is not None
+    assert client.post(f"/qgty/users/{third_user_id}", data={
+        "action": "delete",
+        "confirmation": third_username,
+    }).status_code == 302
+    with app.app_context():
+        assert db.session.get(User, third_user_id) is None
     print("Smoke test passed")
 
 

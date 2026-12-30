@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from flask import Blueprint, render_template, redirect, url_for, flash, request, abort
+from flask import Blueprint, current_app, render_template, redirect, url_for, flash, request, abort
 from flask_login import login_required, current_user
 from sqlalchemy import and_, func, or_
 from models import (User, Post, Comment, Event, EventAttendance,
@@ -7,6 +7,7 @@ from models import (User, Post, Comment, Event, EventAttendance,
                     Message, MessageUserState, Notification, UserNote)
 from extensions import db
 from media import InvalidImageError, save_image, delete_uploaded_image
+from account_management import delete_user_and_content
 from sqlalchemy.exc import SQLAlchemyError
 from push_notifications import create_message_notifications, queue_notifications
 from realtime import emit_conversation_read, emit_unread_counts, publish_message
@@ -485,14 +486,107 @@ def profile_edit():
     return render_template("profile_edit.html")
 
 
-@main_bp.route("/admin")
+@main_bp.route("/qgty")
 @login_required
 def admin():
     if not current_user.is_admin:
-        return render_template("404.html", title="Access denied"), 403
+        abort(403)
+
+    page = max(request.args.get("page", 1, type=int), 1)
+    per_page = 25
+    total_users = User.query.count()
+    users = User.query.order_by(User.created_at.desc(), User.id.desc()).offset(
+        (page - 1) * per_page,
+    ).limit(per_page).all()
+    user_ids = [user.id for user in users]
+    activity = {
+        user_id: {"posts": 0, "comments": 0, "events": 0, "messages": 0,
+                  "discoveries": 0, "event_rsvps": 0, "last_activity": None}
+        for user_id in user_ids
+    }
+
+    activity_sources = (
+        (Post, "user_id", "posts"),
+        (Comment, "user_id", "comments"),
+        (Event, "organiser_id", "events"),
+        (Message, "sender_id", "messages"),
+        (DiscoveryAction, "actor_id", "discoveries"),
+        (EventAttendance, "user_id", "event_rsvps"),
+    )
+    for model, owner_field, label in activity_sources:
+        owner_column = getattr(model, owner_field)
+        for user_id, count, latest in db.session.query(
+            owner_column, func.count(model.id), func.max(model.created_at),
+        ).filter(owner_column.in_(user_ids)).group_by(owner_column).all():
+            activity[user_id][label] = count
+            previous_latest = activity[user_id]["last_activity"]
+            if latest and (previous_latest is None or latest > previous_latest):
+                activity[user_id]["last_activity"] = latest
+
     stats = {
-        "users": User.query.count(),
+        "users": total_users,
+        "active_users": User.query.filter_by(is_active=True).count(),
         "posts": Post.query.count(),
         "events": Event.query.count(),
     }
-    return render_template("admin.html", stats=stats)
+    return render_template(
+        "admin.html",
+        stats=stats,
+        users=users,
+        activity=activity,
+        page=page,
+        total_pages=max((total_users + per_page - 1) // per_page, 1),
+        admin_email=current_app.config.get("ADMIN_EMAIL", "").strip().lower(),
+    )
+
+
+@main_bp.post("/qgty/users/<int:user_id>")
+@login_required
+def admin_user_action(user_id):
+    if not current_user.is_admin:
+        abort(403)
+
+    user = User.query.filter_by(id=user_id).first_or_404()
+    action = request.form.get("action")
+    admin_email = current_app.config.get("ADMIN_EMAIL", "").strip().lower()
+    protected_user = (
+        user.id == current_user.id
+        or (admin_email and user.email.lower() == admin_email)
+    )
+
+    if action in ("deactivate", "delete") and protected_user:
+        flash("You cannot deactivate or delete your own account or the configured administrator.", "error")
+        return redirect(url_for("main.admin"))
+
+    if action == "deactivate":
+        user.is_active = False
+        user.is_suspended = True
+        message = f"@{user.username} has been deactivated."
+    elif action == "reactivate":
+        user.is_active = True
+        user.is_suspended = False
+        message = f"@{user.username} has been reactivated."
+    elif action == "verify":
+        user.is_verified = True
+        message = f"@{user.username} is now verified."
+    elif action == "unverify":
+        user.is_verified = False
+        message = f"Verification was removed from @{user.username}."
+    elif action == "delete":
+        if request.form.get("confirmation", "").strip() != user.username:
+            flash(f"Enter @{user.username} exactly to confirm permanent deletion.", "error")
+            return redirect(url_for("main.admin"))
+        username = user.username
+        delete_user_and_content(user)
+        flash(f"@{username} and their account content were permanently deleted.", "success")
+        return redirect(url_for("main.admin"))
+    else:
+        abort(400)
+
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
+    flash(message, "success")
+    return redirect(url_for("main.admin"))

@@ -1,7 +1,115 @@
 {% extends "base.html" %}
 {% block title %}Admin · TUA{% endblock %}
+{% block head %}
+<style>
+.admin-users{overflow-x:auto;max-width:none}
+.admin-users table{width:100%;border-collapse:collapse;min-width:980px;table-layout:fixed}
+.admin-users th,.admin-users td{padding:14px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.admin-users th{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em}
+.admin-users th:nth-child(1){width:21%}
+.admin-users th:nth-child(2){width:10%}
+.admin-users th:nth-child(3){width:10%}
+.admin-users th:nth-child(4){width:29%}
+.admin-users th:nth-child(5){width:16%}
+.admin-users th:nth-child(6){width:14%}
+.admin-user{display:flex;align-items:center;gap:10px;min-width:0}
+.admin-user img{width:38px;height:38px;flex:none;border-radius:50%;object-fit:cover}
+.admin-user small,.admin-activity small{display:block;color:var(--muted);margin-top:3px}
+.admin-user span{min-width:0;overflow-wrap:anywhere}
+.admin-activity{white-space:normal}
+.admin-status{display:inline-block;padding:4px 8px;border-radius:999px;background:var(--surface-2);font-size:.78rem;white-space:nowrap}
+.admin-status.inactive{color:var(--muted)}
+.admin-status.suspended{color:var(--pink)}
+.admin-last-activity{white-space:nowrap}
+.admin-actions{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.admin-actions form{margin:0}
+.admin-actions button,.admin-actions summary{font-size:.78rem;padding:6px 9px}
+.admin-actions details{max-width:100%}
+.admin-delete-form{display:grid;gap:8px;min-width:180px;padding:8px 0}
+.admin-delete-form p{margin:0;color:var(--muted);font-size:.8rem;white-space:normal}
+.admin-delete-form input{width:100%;min-width:0}
+.admin-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}
+.admin-pagination a{color:var(--primary)}
+@media(max-width:700px){
+  .admin-users table{min-width:0}
+  .admin-users thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .admin-users tbody,.admin-users tr,.admin-users td{display:block;width:100%}
+  .admin-users tr{padding:8px 12px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px}
+  .admin-users td{display:grid;grid-template-columns:minmax(100px,30%) minmax(0,1fr);gap:10px;padding:10px 0}
+  .admin-users td:first-child{display:block}
+  .admin-users td:first-child:before{display:none}
+  .admin-users td:before{content:attr(data-label);color:var(--muted);font-size:.78rem}
+  .admin-users td:last-child{border-bottom:0}
+  .admin-last-activity{white-space:normal}
+}
+</style>
+{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="eyebrow">ADMINISTRATION</span><h1>Platform overview</h1></div></div>
-<section class="stats-grid">{% for label,count in [('Users',stats.users),('Posts',stats.posts),('Events',stats.events)] %}<article><small>{{ label }}</small><strong>{{ count }}</strong><span>+12% this month</span></article>{% endfor %}</section>
-<section class="settings-card"><h2>Moderation queue</h2><p>There are no open reports requiring review.</p></section>
+<div class="page-heading"><div><span class="eyebrow">ADMINISTRATION</span><h1>Platform overview</h1><p>Registered accounts and their recorded activity.</p></div></div>
+<section class="stats-grid">
+  {% for label,count in [('Registered users',stats.users),('Active users',stats.active_users),('Posts',stats.posts),('Events',stats.events)] %}
+  <article><small>{{ label }}</small><strong>{{ count }}</strong></article>
+  {% endfor %}
+</section>
+<section class="settings-card admin-users">
+  <h2>Registered users</h2>
+  {% if users %}
+  <table>
+    <thead><tr><th>User</th><th>Joined</th><th>Account</th><th>Activity totals</th><th>Last recorded activity</th><th>Manage</th></tr></thead>
+    <tbody>
+      {% for user in users %}
+      {% set user_activity = activity[user.id] %}
+      {% set protected_user = user.id == current_user.id or (admin_email and user.email|lower == admin_email) %}
+      <tr>
+        <td data-label="User"><div class="admin-user"><img src="{{ user.avatar }}" alt=""><span><strong>{{ user.name }}</strong><small>@{{ user.username }} · {{ user.email }}</small></span></div></td>
+        <td data-label="Joined">{{ user.created_at.strftime('%b %d, %Y') if user.created_at else 'Unknown' }}</td>
+        <td data-label="Account"><span class="admin-status{% if user.is_suspended %} suspended{% elif not user.is_active %} inactive{% endif %}">{{ 'Suspended' if user.is_suspended else ('Active' if user.is_active else 'Deactivated') }}</span></td>
+        <td data-label="Activity totals" class="admin-activity">
+          {{ user_activity.posts }} posts · {{ user_activity.comments }} comments<br>
+          <small>{{ user_activity.events }} events · {{ user_activity.messages }} messages · {{ user_activity.discoveries }} discovery actions · {{ user_activity.event_rsvps }} event RSVPs</small>
+        </td>
+        <td data-label="Last activity" class="admin-last-activity">{{ user_activity.last_activity.strftime('%b %d, %Y %H:%M UTC') if user_activity.last_activity else 'No activity recorded' }}</td>
+        <td data-label="Manage">
+          <div class="admin-actions">
+            {% if protected_user %}
+            <small>Protected admin</small>
+            {% else %}
+            <form method="post" action="{{ url_for('main.admin_user_action', user_id=user.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="{{ 'reactivate' if user.is_suspended or not user.is_active else 'deactivate' }}">
+              <button class="secondary-button" type="submit">{{ 'Reactivate' if user.is_suspended or not user.is_active else 'Deactivate' }}</button>
+            </form>
+            {% endif %}
+            <form method="post" action="{{ url_for('main.admin_user_action', user_id=user.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="{{ 'unverify' if user.is_verified else 'verify' }}">
+              <button class="secondary-button" type="submit">{{ 'Remove verification' if user.is_verified else 'Verify user' }}</button>
+            </form>
+            {% if not protected_user %}
+            <details>
+              <summary class="danger-button">Delete</summary>
+              <form class="admin-delete-form" method="post" action="{{ url_for('main.admin_user_action', user_id=user.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="delete">
+                <p>Permanent deletion removes the account and its content. Type <strong>{{ user.username }}</strong> to confirm.</p>
+                <input name="confirmation" aria-label="Type username to confirm deletion" autocomplete="off" required>
+                <button class="danger-button" type="submit">Permanently delete</button>
+              </form>
+            </details>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>No registered users yet.</p>
+  {% endif %}
+  <div class="admin-pagination">
+    <span>Page {{ page }} of {{ total_pages }}</span>
+    {% if page > 1 %}<a href="{{ url_for('main.admin', page=page - 1) }}">Previous</a>{% endif %}
+    {% if page < total_pages %}<a href="{{ url_for('main.admin', page=page + 1) }}">Next</a>{% endif %}
+  </div>
+</section>
 {% endblock %}

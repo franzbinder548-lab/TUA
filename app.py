@@ -1,4 +1,5 @@
 from datetime import datetime
+import click
 from flask import Flask, render_template, send_from_directory
 from flask_login import current_user
 from flask_socketio import join_room, leave_room, emit
@@ -51,6 +52,21 @@ def create_app(config_class=Config):
 
     with app.app_context():
         db.create_all()
+
+    @app.cli.command("promote-admin")
+    def promote_configured_admin():
+        from models import User
+
+        admin_email = app.config.get("ADMIN_EMAIL", "").strip().lower()
+        if not admin_email:
+            raise click.ClickException("Set ADMIN_EMAIL before promoting an administrator.")
+        with app.app_context():
+            user = User.query.filter(db.func.lower(User.email) == admin_email).first()
+            if not user:
+                raise click.ClickException(f"No registered account exists for {admin_email}.")
+            user.is_admin = True
+            db.session.commit()
+        click.echo(f"Administrator access granted to {admin_email}.")
 
     @app.errorhandler(404)
     def not_found(error):

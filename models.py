@@ -50,6 +50,7 @@ class User(UserMixin, db.Model):
     is_verified = db.Column(db.Boolean, default=False)
     is_admin = db.Column(db.Boolean, default=False)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    is_suspended = db.Column(db.Boolean, nullable=False, default=False)
     discoverable = db.Column(db.Boolean, default=True)
     hide_follow_lists = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -80,7 +81,7 @@ class UserNote(db.Model):
 @login_manager.user_loader
 def load_user(user_id):
     user = db.session.get(User, int(user_id))
-    return user if user and user.is_active else None
+    return user if user and user.is_active and not user.is_suspended else None
 
 
 class Post(db.Model):
